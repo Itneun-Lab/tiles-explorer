@@ -1550,6 +1550,10 @@ const FileList = forwardRef<FileListRef, Props>(function FileList(
       } else if (outcome.status === 'cancelled') {
         // 사용자가 취소 — 아무것도 삭제 안 됨.
         postDeleteFocusRef.current = null;
+      } else if (outcome.status === 'refused') {
+        // 시작 전에 거절 — 아무것도 옮기지 않았으니 선택과 목록을 그대로 둔다.
+        postDeleteFocusRef.current = null;
+        alert(outcome.message ?? '휴지통으로 보낼 수 없어 아무것도 옮기지 않았습니다.');
       } else {
         // failed — 영구 삭제 폴백은 안전한 경우(canPermanent)에만 제안한다. 잠긴/접근
         // 불가 같은 일시적 실패는 영구 삭제로 escalate 하지 않고 재시도를 권한다.

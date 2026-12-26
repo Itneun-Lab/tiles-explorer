@@ -187,6 +187,8 @@ unsafe fn create_drag_data(paths: &[String]) -> Result<windows::Win32::System::C
     use windows::Win32::UI::Shell::{SHCreateShellItemArrayFromIDLists, SHParseDisplayName, BHID_DataObject};
     use windows::Win32::UI::Shell::Common::ITEMIDLIST;
     if paths.is_empty() { return Err("드래그할 파일이 없습니다.".into()); }
+    // The shell parses `report.` as `report`: the drop would copy or move the sibling.
+    crate::file_safety::refuse_trailing_dot_or_space(paths.iter().map(String::as_str))?;
     struct Items(Vec<*const ITEMIDLIST>);
     impl Drop for Items {
         fn drop(&mut self) { for item in &self.0 { unsafe { CoTaskMemFree(Some(*item as *const _)); } } }

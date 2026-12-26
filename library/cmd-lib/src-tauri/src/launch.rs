@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Component, Path, PathBuf, Prefix};
 
 fn resolve_directory(initial: Option<&str>, home: Option<PathBuf>) -> Result<PathBuf, String> {
     let path = match initial.filter(|path| !path.is_empty()) {
@@ -12,6 +12,22 @@ fn resolve_directory(initial: Option<&str>, home: Option<PathBuf>) -> Result<Pat
         ));
     }
     Ok(path)
+}
+/// cmd.exe only starts in a folder with a drive letter. Given a network folder (`\\server\share`) it
+/// prints a warning and starts in C:\Windows instead, where an AI CLI's line would then run. Other
+/// shells (PowerShell) start there fine.
+pub(crate) fn check_shell_directory(shell_bin: &str, cwd: &Path) -> Result<(), String> {
+    let is_cmd = Path::new(shell_bin)
+        .file_name()
+        .is_some_and(|name| name.eq_ignore_ascii_case("cmd.exe") || name.eq_ignore_ascii_case("cmd"));
+    let drive = matches!(cwd.components().next(), Some(Component::Prefix(prefix)) if matches!(prefix.kind(), Prefix::Disk(_)));
+    if is_cmd && !drive {
+        return Err(format!(
+            "CMD는 네트워크 경로를 작업 폴더로 쓸 수 없습니다: {}. 드라이브 문자로 연결한 경로에서 열거나 PowerShell을 쓰세요.",
+            cwd.display()
+        ));
+    }
+    Ok(())
 }
 pub(crate) fn directory(initial: Option<&str>) -> Result<PathBuf, String> {
     let home =
@@ -48,6 +64,7 @@ pub(crate) fn open_admin(initial: Option<&str>, kind: &str) -> Result<(), String
     let _com = ComGuard(unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok());
     let verb: Vec<u16> = "runas\0".encode_utf16().collect();
     let (file, params) = admin_command(kind)?;
+    check_shell_directory(&file, &cwd)?;
     let file: Vec<u16> = file.encode_utf16().chain(Some(0)).collect();
     // The directory is data, never interpolated into a `cd` command.
     let params: Vec<u16> = params.encode_utf16().chain(Some(0)).collect();
@@ -92,6 +109,20 @@ mod tests {
         assert!(resolve_directory(Some("relative"), Some(home.clone())).is_err());
         assert!(resolve_directory(Some("C:\\invalid\0trailing"), None).is_err());
         assert_eq!(std::env::current_dir().unwrap(), before);
+    }
+    #[test]
+    fn cmd_refuses_a_folder_without_a_drive_letter_and_powershell_does_not() {
+        let cmd = crate::cli_launch::trusted_shell("cmd.exe");
+        let powershell = crate::cli_launch::trusted_shell("powershell.exe");
+        for folder in [r"\\server\share\project", r"\\?\UNC\server\share", r"\\?\C:\project", r"\\.\C:\project"] {
+            let error = check_shell_directory(&cmd, Path::new(folder)).unwrap_err();
+            assert!(error.contains(folder), "{error}");
+            assert!(check_shell_directory("cmd", Path::new(folder)).is_err(), "{folder}");
+            assert!(check_shell_directory(&powershell, Path::new(folder)).is_ok(), "{folder}");
+        }
+        for folder in [r"C:\project", r"Z:\mapped share\project"] {
+            assert!(check_shell_directory(&cmd, Path::new(folder)).is_ok(), "{folder}");
+        }
     }
     #[test]
     fn shell_cancellation_and_failures_are_not_reported_as_success() {

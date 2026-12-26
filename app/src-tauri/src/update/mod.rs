@@ -340,6 +340,13 @@ impl Service {
 
     fn check_now(&self, app: &AppHandle) -> Result<(), String> {
         let store = self.store.as_ref().ok_or("업데이트 폴더를 알 수 없습니다.")?;
+        self.fetch_latest(app, store)?;
+        // Recorded only when the whole check worked: a failed download is tried again after
+        // RETRY_AFTER like a failed request, not a day later (or never, across restarts).
+        store.update(|s| s.last_check_at = now_secs()).map(|_| ()).map_err(|e| format!("업데이트 상태를 저장하지 못했습니다: {e}"))
+    }
+
+    fn fetch_latest(&self, app: &AppHandle, store: &Store) -> Result<(), String> {
         let testing = self.testing_url.is_some();
         let url = self.testing_url.as_deref().unwrap_or(release::LATEST_URL);
         let found = match net::get_text(url, &self.user_agent(), "application/vnd.github+json")? {
@@ -348,7 +355,6 @@ impl Service {
             Err(status) => return Err(format!("릴리스 정보를 받지 못했습니다(HTTP {status}).")),
             Ok(json) => release::parse_release(&json, testing)?,
         };
-        store.update(|s| s.last_check_at = now_secs()).map_err(|e| format!("업데이트 상태를 저장하지 못했습니다: {e}"))?;
         let Some(found) = found.filter(|r| release::is_newer(&r.version, &self.current)) else {
             self.shared().available = None;
             return Ok(());
@@ -538,6 +544,16 @@ fn bring_to_front(app: AppHandle) {
     });
 }
 
+/// Whether the background loop asks now. `retry_passed`: a failed check's wait (`retry_at`) is over,
+/// which also covers a failed manual check made soon after a successful one.
+fn check_due(now: u64, last_check_at: u64, first: bool, can_install: bool, retry_passed: bool) -> bool {
+    retry_passed
+        // A check recorded in the future (the clock was set back) would otherwise stop checking until then.
+        || now < last_check_at || now - last_check_at >= CHECK_EVERY_SECS
+        // A copy that only links to the release page keeps what it found in memory: ask again each start.
+        || (first && !can_install)
+}
+
 fn start_checking(app: AppHandle) {
     std::thread::spawn(move || {
         std::thread::sleep(FIRST_CHECK);
@@ -545,10 +561,10 @@ fn start_checking(app: AppHandle) {
         loop {
             let service = app.state::<Service>();
             let state = service.store.as_ref().map(Store::read).unwrap_or_default();
-            let waiting = service.shared().retry_at.is_some_and(|at| Instant::now() < at);
-            // A copy that only links to the release page keeps what it found in memory: ask again each start.
-            let due = now_secs().saturating_sub(state.last_check_at) >= CHECK_EVERY_SECS || (first && !service.copy.can_install());
-            if state.auto_check && !waiting && due {
+            let retry_at = service.shared().retry_at;
+            let waiting = retry_at.is_some_and(|at| Instant::now() < at);
+            if state.auto_check && !waiting
+                && check_due(now_secs(), state.last_check_at, first, service.copy.can_install(), retry_at.is_some()) {
                 service.check(&app);
             }
             first = false;
@@ -646,6 +662,19 @@ mod tests {
 
     fn pending(version: &str) -> Pending {
         Pending { version: version.into(), sha256: "a".repeat(64), page_url: "https://x".into() }
+    }
+
+    #[test]
+    fn checks_once_a_day_and_again_when_the_clock_went_back() {
+        let day = CHECK_EVERY_SECS;
+        let now = 10 * day;
+        assert!(check_due(now, 0, false, true, false), "never checked");
+        assert!(!check_due(now, now - 60, false, true, false), "checked a minute ago");
+        assert!(check_due(now, now - day, false, true, false), "a day ago");
+        assert!(check_due(now, now + day, false, true, false), "recorded in the future");
+        assert!(check_due(now, now - 60, true, false, false), "link-only copy asks at each start");
+        assert!(!check_due(now, now - 60, false, false, false), "but not again in the same run");
+        assert!(check_due(now, now - 60, false, true, true), "a failed check soon after a good one is retried");
     }
 
     #[test]

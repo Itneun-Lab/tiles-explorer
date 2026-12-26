@@ -752,6 +752,11 @@ fn enumerate_dir(path: &str, dirs_only: bool) -> Result<Vec<FileEntry>, String> 
         if let Some(server) = unc_server_root(path) {
             return enumerate_network_shares(&server);
         }
+        // Opening `folder.` would list its sibling `folder` (Win32 normalisation), and actions on what
+        // is shown would then reach other items than the ones listed.
+        if file_safety::has_trailing_dot_or_space(Path::new(path)) {
+            return Err(format!("이름 끝이 마침표나 공백인 폴더는 열 수 없습니다. 이름을 바꾼 뒤 여세요: {path}"));
+        }
         let read_dir =
             fs::read_dir(path).map_err(|e| format!("Cannot read '{}': {}", path, e))?;
         let opened = started.elapsed();
@@ -1091,7 +1096,19 @@ fn copy_path_inner(
         fs::create_dir_all(dst)?;
         for entry in fs::read_dir(src)? {
             let entry = entry?;
+            // `report.` would be read as its sibling `report`.
+            if file_safety::has_trailing_dot_or_space(Path::new(&entry.file_name())) {
+                return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, format!(
+                    "이름이 마침표나 공백으로 끝나는 항목이 있어 복사할 수 없습니다. 이름을 먼저 바꿔 주세요: {}",
+                    entry.path().display())));
+            }
             let child_dst = dst.join(entry.file_name());
+            // A case-sensitive folder can hold `a.txt` and `A.txt`: one copy would overwrite the other,
+            // and a move would then delete both sources.
+            if file_transfer::exists(&child_dst)? {
+                return Err(std::io::Error::new(std::io::ErrorKind::AlreadyExists, format!(
+                    "대소문자만 다른 이름의 항목이 있어 복사할 수 없습니다: {}", entry.path().display())));
+            }
             copy_path_inner(&entry.path(), &child_dst, false, on_file, skipped_symlinks, check_cancel)?;
         }
     } else {
@@ -1316,6 +1333,12 @@ async fn paste_items(
         if !dest_path.is_dir() {
             return Err(format!("Destination is not a directory: {}", destination));
         }
+        // Copy APIs normalise names: `report.` would copy `report`, and a move would then delete it.
+        if let Some(bad) = sources.iter().find(|s| file_safety::has_trailing_dot_or_space(Path::new(s))) {
+            return Err(format!("이름이 마침표나 공백으로 끝나는 항목(또는 그런 폴더 안의 항목)은 복사·이동할 수 없습니다. 이름을 먼저 바꿔 주세요: {bad}"));
+        }
+        // A drop on `folder.` would land in `folder`.
+        file_safety::refuse_trailing_dot_or_space([destination.as_str()])?;
         let grand_total = sources.iter().map(|s| count_files(Path::new(s), true)).sum::<usize>().max(1);
         let progress = |done, current: String, cancelled| {
             emit_progress(Some(&app), progress_id.as_deref(), PasteProgress {
@@ -1446,9 +1469,9 @@ pub fn cancel_folder_size(request_id: String) {
 #[tauri::command]
 pub async fn delete_items(paths: Vec<String>) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
-    file_safety::validate_delete_paths(&paths)?;
-    for p in &paths {
-        file_transfer::remove_entry(Path::new(p)).map_err(|e| format!("삭제 오류: {p}: {e}"))?;
+    let targets = file_safety::validate_delete_paths(&paths)?;
+    for (p, target) in paths.iter().zip(&targets) {
+        file_transfer::remove_entry(target).map_err(|e| format!("삭제 오류: {p}: {e}"))?;
     }
     Ok(())
     })
@@ -1478,7 +1501,8 @@ fn humanize_shfileop_error(code: i32) -> String {
 }
 
 /// 휴지통 이동 결과. status: "ok"(전부 이동) | "partial"(일부만) | "cancelled"(사용자가
-/// 취소 — 아무것도 안 됨) | "failed"(오류). can_permanent: 실패 시 영구 삭제 폴백이 합리적인지.
+/// 취소 — 아무것도 안 됨) | "refused"(시작 전에 거절 — 아무것도 안 됨) | "failed"(오류).
+/// can_permanent: 실패 시 영구 삭제 폴백이 합리적인지.
 /// 잠긴/접근 불가 같은 일시적 실패는 false — 영구 삭제로 escalate 하면 위험하고 어차피 실패.
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -1495,7 +1519,15 @@ pub async fn recycle_items(paths: Vec<String>) -> Result<RecycleOutcome, String>
     // SHFileOperationW 는 (IFileOperation 과 달리) COM 초기화가 필요 없는 레거시
     // API라 워커 스레드에서 안전하게 호출된다.
     tauri::async_runtime::spawn_blocking(move || {
-    file_safety::validate_delete_paths(&paths)?;
+    let targets = file_safety::validate_delete_paths(&paths)?;
+    // The shell normalises names, so recycling `report.` would take `report` instead.
+    if targets.iter().any(|target| file_safety::has_trailing_dot_or_space(target)) {
+        return Ok(RecycleOutcome {
+            status: "refused".into(),
+            message: Some("이름이 마침표나 공백으로 끝나는 항목(또는 그런 폴더 안의 항목)은 휴지통으로 보낼 수 없어 아무것도 옮기지 않았습니다. Shift+Delete로 영구 삭제하거나 이름을 바꾼 뒤 다시 시도하세요.".into()),
+            can_permanent: true,
+        });
+    }
     #[cfg(windows)]
     {
         use std::ffi::OsStr;
@@ -1558,6 +1590,10 @@ pub async fn rename_item(path: String, new_name: String) -> Result<String, Strin
     let parent = src
         .parent()
         .ok_or_else(|| format!("No parent for '{}'", path))?;
+    // Inside `folder.` the rename would reach the item of the same name in `folder`.
+    if file_safety::has_trailing_dot_or_space(parent) {
+        return Err(format!("이름 끝이 마침표나 공백인 폴더 안의 항목은 이름을 바꿀 수 없습니다: {path}"));
+    }
     let dst: PathBuf = parent.join(&new_name);
     if src == dst { return Ok(path); }
     file_transfer::rename_absent(src, &dst)
@@ -1585,6 +1621,8 @@ pub async fn open_item(app: tauri::AppHandle, path: String) -> Result<(), String
     // 네트워크에서 내려받으며(hydration) ShellExecute 가 수 초~수십 초
     // 블로킹될 수 있다 — 사진 더블클릭 한 번에 앱 전체가 멈추던 원인.
     tauri::async_runtime::spawn_blocking(move || {
+        // The shell would open (or run) `notes.txt` for `notes.txt.`.
+        file_safety::refuse_trailing_dot_or_space([path.as_str()])?;
         #[cfg(windows)]
         { let _ = app; return file_launch::open(Path::new(&path)); }
         #[cfg(not(windows))]
@@ -1640,6 +1678,9 @@ pub fn set_clipboard_files(paths: Vec<String>, cut: bool) -> Result<(), String> 
 static OWN_CLIPBOARD_SEQUENCE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 fn write_clipboard_files(paths: Vec<String>, cut: bool) -> Result<(), String> {
+    // Explorer pasting `report.` would copy or move `report`. Refused here, so the caller still records
+    // this attempt and an older Windows clipboard is not taken for the newest.
+    file_safety::refuse_trailing_dot_or_space(paths.iter().map(String::as_str))?;
     #[cfg(windows)]
     {
         use std::mem::size_of;
@@ -1988,6 +2029,14 @@ unsafe fn shell_context_menu_impl(
     // below on `parent_folder_opt` never trips.
     if paths.is_empty() {
         return Ok(ShellMenuResult::default());
+    }
+    // The shell parses `report.` as `report`: every command in that menu would hit the sibling.
+    // Reported as `invoke_error` because the caller only logs an `Err`.
+    if paths.iter().any(|p| file_safety::has_trailing_dot_or_space(Path::new(p))) {
+        return Ok(ShellMenuResult {
+            invoke_error: Some("이름이 마침표나 공백으로 끝나는 항목(또는 그런 폴더 안의 항목)은 Windows 메뉴를 열 수 없습니다. 메뉴의 명령이 이름이 비슷한 다른 항목에 적용될 수 있습니다. Shift+Delete로 영구 삭제하거나 이름을 바꾼 뒤 다시 시도하세요.".into()),
+            ..ShellMenuResult::default()
+        });
     }
     use windows::Win32::Foundation::POINT;
     use windows::Win32::System::Com::CoTaskMemFree;
@@ -2511,6 +2560,7 @@ pub async fn show_shell_background_menu(
     window: tauri::WebviewWindow,
     folder_path: String,
 ) -> Result<String, String> {
+    file_safety::refuse_trailing_dot_or_space([folder_path.as_str()])?;
     #[cfg(windows)]
     {
         let hwnd = window.hwnd().map_err(|e| e.to_string())?;
@@ -2601,6 +2651,7 @@ pub async fn shell_right_drop(window: tauri::WebviewWindow, sources: Vec<String>
         if sources.is_empty() || destination.trim().is_empty() {
             return Err("놓을 항목이나 대상 폴더가 없습니다".to_string());
         }
+        file_safety::refuse_trailing_dot_or_space(sources.iter().map(String::as_str).chain([destination.as_str()]))?;
         let hwnd = window.hwnd().map_err(|e| e.to_string())?.0 as isize;
         // 메뉴는 모달 루프를 돈다 — WebView2 이벤트 처리 중이 아니라 UI 스레드 작업으로 실행한다.
         return run_on_main_thread_result(&window, move || unsafe {
@@ -2623,6 +2674,7 @@ pub async fn shell_paste_to(window: tauri::WebviewWindow, destination: String) -
         if destination.trim().is_empty() {
             return Err("대상 폴더가 없습니다".to_string());
         }
+        file_safety::refuse_trailing_dot_or_space([destination.as_str()])?;
         let hwnd = window.hwnd().map_err(|e| e.to_string())?;
         let hwnd_val = hwnd.0 as isize;
         return run_on_main_thread_result(&window, move || unsafe {
@@ -2640,31 +2692,122 @@ pub async fn shell_paste_to(window: tauri::WebviewWindow, destination: String) -
     }
 }
 
-const COMPRESS_SCRIPT: &str = "$ErrorActionPreference = 'Stop'; $paths = @(ConvertFrom-Json -InputObject $env:TILES_ARCHIVE_SOURCES); Compress-Archive -LiteralPath $paths -DestinationPath $env:TILES_ARCHIVE_DEST";
 // Windows PowerShell 5.1's Archive module can call an unavailable three-argument
 // overload on .NET Framework. Staging is empty, so the compatible no-overwrite
 // overload suffices; all paths remain environment data, never script source.
 const EXTRACT_SCRIPT: &str = "$ErrorActionPreference = 'Stop'; Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::ExtractToDirectory($env:TILES_ARCHIVE_SOURCE, $env:TILES_ARCHIVE_DEST)";
 
+/// Files from this size on need zip64 fields. A little under 4 GiB, because deflate can make
+/// incompressible data slightly larger than its source.
+const ZIP64_FILE_SIZE: u64 = u32::MAX as u64 - 16 * 1024 * 1024;
+
+/// Last write time as zip stores it: local time (with that date's DST rule) in DOS format.
+/// Dates DOS cannot express become its default, 1980-01-01.
+fn zip_modified_time(metadata: &fs::Metadata) -> zip::DateTime {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        use windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
+        use windows::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToTzSpecificLocalTime};
+        let ticks = metadata.last_write_time();
+        let file_time = FILETIME { dwLowDateTime: ticks as u32, dwHighDateTime: (ticks >> 32) as u32 };
+        let (mut utc, mut local) = (SYSTEMTIME::default(), SYSTEMTIME::default());
+        let converted = unsafe {
+            FileTimeToSystemTime(&file_time, &mut utc).is_ok()
+                && SystemTimeToTzSpecificLocalTime(None, &utc, &mut local).is_ok()
+        };
+        if converted {
+            return zip::DateTime::from_date_and_time(
+                local.wYear, local.wMonth as u8, local.wDay as u8,
+                local.wHour as u8, local.wMinute as u8, local.wSecond as u8,
+            ).unwrap_or_default();
+        }
+    }
+    zip::DateTime::default()
+}
+
+/// Adds `path` and everything inside it under `name`. Links are never followed: meeting one fails
+/// the whole archive rather than leaving it out silently. `stage` is our own staging folder.
+fn add_to_zip(
+    zip: &mut zip::ZipWriter<std::io::BufWriter<fs::File>>, path: &Path, name: &str, stage: &Path,
+) -> std::io::Result<()> {
+    use std::io::{Error, ErrorKind};
+    let context = |e: Error| Error::new(e.kind(), format!("{}: {e}", path.display()));
+    let metadata = fs::symlink_metadata(path).map_err(context)?;
+    if metadata.file_type().is_symlink() {
+        return Err(Error::new(ErrorKind::Unsupported,
+            format!("심볼릭 링크 또는 정션은 압축할 수 없습니다: {}", path.display())));
+    }
+    let options = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated)
+        .last_modified_time(zip_modified_time(&metadata))
+        .large_file(metadata.len() >= ZIP64_FILE_SIZE);
+    if !metadata.is_dir() {
+        let mut file = fs::File::open(path).map_err(context)?;
+        zip.start_file(name, options)?;
+        std::io::copy(&mut file, zip).map_err(context)?;
+        return Ok(());
+    }
+    zip.add_directory(name, options)?;
+    for entry in fs::read_dir(path).map_err(context)? {
+        let entry = entry.map_err(context)?;
+        let child = entry.path();
+        let file_name = entry.file_name();
+        // The output folder can lie inside a source; do not pack the archive being written.
+        if Some(file_name.as_os_str()) == stage.file_name() && fs::canonicalize(&child).is_ok_and(|c| c == stage) {
+            continue;
+        }
+        if file_safety::has_trailing_dot_or_space(Path::new(&file_name)) {
+            return Err(Error::new(ErrorKind::InvalidInput, format!(
+                "이름이 마침표나 공백으로 끝나는 항목이 있어 압축할 수 없습니다. 이름을 먼저 바꿔 주세요: {}",
+                child.display())));
+        }
+        let child_name = file_name.to_str().ok_or_else(|| Error::new(ErrorKind::InvalidData,
+            format!("이름을 읽을 수 없는 항목이 있어 압축할 수 없습니다: {}", child.display())))?;
+        add_to_zip(zip, &child, &format!("{name}/{child_name}"), stage)?;
+    }
+    Ok(())
+}
+
+/// Writes `sources` into the new archive `staged`, hidden and system items included.
+fn write_zip(sources: &[PathBuf], staged: &Path) -> std::io::Result<()> {
+    use std::io::{Error, ErrorKind, Write};
+    let invalid = |message: String| Error::new(ErrorKind::InvalidInput, message);
+    let mut names = std::collections::HashSet::new();
+    let mut roots = Vec::with_capacity(sources.len());
+    for source in sources {
+        if file_safety::has_trailing_dot_or_space(source) {
+            return Err(invalid(format!(
+                "이름이 마침표나 공백으로 끝나는 항목(또는 그런 폴더 안의 항목)은 압축할 수 없습니다. 이름을 먼저 바꿔 주세요: {}",
+                source.display())));
+        }
+        let name = source.file_name().and_then(|n| n.to_str())
+            .ok_or_else(|| invalid(format!("압축할 수 없는 경로입니다: {}", source.display())))?;
+        if !names.insert(name.to_lowercase()) {
+            return Err(invalid(format!("압축할 항목의 이름이 겹칩니다: {name}")));
+        }
+        roots.push((source, name));
+    }
+    let stage = fs::canonicalize(staged.parent().ok_or_else(|| invalid("Missing staging folder".into()))?)?;
+    let mut zip = zip::ZipWriter::new(std::io::BufWriter::new(fs::File::create_new(staged)?));
+    for (source, name) in roots {
+        add_to_zip(&mut zip, source, name, &stage)?;
+    }
+    zip.finish()?.flush()
+}
+
 #[tauri::command]
 pub async fn compress_to_zip(sources: Vec<String>, output_path: String) -> Result<(), String> {
-    // PowerShell Compress-Archive 가 끝날 때까지 .output() 이 블록한다(대용량이면
-    // 길다). 동기면 그동안 UI 멈춤 → 블로킹 스레드로.
+    // 대용량 압축은 오래 걸린다. 동기면 그동안 UI 멈춤 → 블로킹 스레드로.
     tauri::async_runtime::spawn_blocking(move || {
     if sources.is_empty() {
         return Err("선택된 항목이 없습니다".to_string());
     }
-    // Paths are data, never PowerShell source (including Unicode quotation marks).
-    let paths_json = serde_json::to_string(&sources).map_err(|e| e.to_string())?;
-    let output = Path::new(&output_path);
-    file_transfer::publish_new(output, false, &mut |staged| {
-        let mut command = std::process::Command::new("powershell.exe");
-        #[cfg(windows)] { use std::os::windows::process::CommandExt; command.creation_flags(0x08000000); }
-        let result = command.args(["-NoProfile", "-NonInteractive", "-Command", COMPRESS_SCRIPT])
-            .env("TILES_ARCHIVE_SOURCES", &paths_json).env("TILES_ARCHIVE_DEST", staged).output()?;
-        if !result.status.success() { return Err(std::io::Error::new(std::io::ErrorKind::Other, String::from_utf8_lossy(&result.stderr).to_string())); }
-        Ok(())
-    }).map_err(|e| format!("압축 실패 (기존 파일 보존): {e}"))?;
+    // `out./a.zip` would be written into `out`.
+    file_safety::refuse_trailing_dot_or_space([output_path.as_str()])?;
+    let sources: Vec<PathBuf> = sources.iter().map(PathBuf::from).collect();
+    file_transfer::publish_new(Path::new(&output_path), false, &mut |staged| write_zip(&sources, staged))
+        .map_err(|e| format!("압축 실패 (기존 파일 보존): {e}"))?;
     Ok(())
     })
     .await
@@ -2674,6 +2817,8 @@ pub async fn compress_to_zip(sources: Vec<String>, output_path: String) -> Resul
 #[tauri::command]
 pub async fn extract_zip(zip_path: String, destination: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
+    // `a.zip.` would be read as `a.zip`, and `out.` (or a folder inside it) as `out`.
+    file_safety::refuse_trailing_dot_or_space([zip_path.as_str(), destination.as_str()])?;
     file_transfer::publish_new(Path::new(&destination), true, &mut |staged| {
         let mut command = std::process::Command::new("powershell.exe");
         #[cfg(windows)] { use std::os::windows::process::CommandExt; command.creation_flags(0x08000000); }
@@ -3332,6 +3477,371 @@ mod tests {
         );
     }
 }
+
+#[cfg(all(test, windows))]
+mod data_loss_tests {
+    use super::*;
+    use std::io::Read;
+    use std::time::{Duration, SystemTime};
+    use tauri::async_runtime::block_on;
+
+    /// Removed through the `\\?\` form so that fixtures named `report.` go too.
+    struct Dir(PathBuf);
+    impl Dir {
+        fn new(tag: &str) -> Self {
+            let path = std::env::temp_dir().join(format!("tiles-loss-{tag}-{}-{}", std::process::id(),
+                SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));
+            fs::create_dir(&path).unwrap();
+            Self(path)
+        }
+    }
+    impl Drop for Dir {
+        fn drop(&mut self) { let _ = fs::remove_dir_all(verbatim(&self.0)); }
+    }
+    fn verbatim(path: &Path) -> PathBuf { PathBuf::from(format!(r"\\?\{}", path.display())) }
+    fn text(path: &Path) -> String { path.to_string_lossy().into_owned() }
+    fn names(path: &Path) -> Vec<String> {
+        let mut names: Vec<String> = fs::read_dir(path).unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap()).collect();
+        names.sort();
+        names
+    }
+    fn set_attributes(path: &Path, attributes: u32) {
+        use std::os::windows::ffi::OsStrExt;
+        use windows::core::PCWSTR;
+        use windows::Win32::Storage::FileSystem::{SetFileAttributesW, FILE_FLAGS_AND_ATTRIBUTES};
+        let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+        unsafe { SetFileAttributesW(PCWSTR(wide.as_ptr()), FILE_FLAGS_AND_ATTRIBUTES(attributes)) }.unwrap();
+    }
+    const READONLY: u32 = 1;
+    const HIDDEN: u32 = 2;
+    const SYSTEM: u32 = 4;
+    fn junction(link: &Path, target: &Path) {
+        let output = std::process::Command::new("cmd.exe").args(["/d", "/c", "mklink", "/J"])
+            .arg(link).arg(target).output().unwrap();
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    }
+    /// Local calendar minute, through a different Windows API than the one under test.
+    fn local_minute(path: &Path) -> (u16, u8, u8, u8, u8) {
+        use std::os::windows::fs::MetadataExt;
+        use windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
+        use windows::Win32::Storage::FileSystem::FileTimeToLocalFileTime;
+        use windows::Win32::System::Time::FileTimeToSystemTime;
+        let ticks = fs::metadata(path).unwrap().last_write_time();
+        let utc = FILETIME { dwLowDateTime: ticks as u32, dwHighDateTime: (ticks >> 32) as u32 };
+        let mut local = FILETIME::default();
+        let mut parts = SYSTEMTIME::default();
+        unsafe {
+            FileTimeToLocalFileTime(&utc, &mut local).unwrap();
+            FileTimeToSystemTime(&local, &mut parts).unwrap();
+        }
+        (parts.wYear, parts.wMonth as u8, parts.wDay as u8, parts.wHour as u8, parts.wMinute as u8)
+    }
+
+    // ---- compress_to_zip ----------------------------------------------------
+
+    #[test]
+    fn zip_keeps_hidden_system_and_empty_entries_with_korean_names_and_local_times() {
+        let dir = Dir::new("zip");
+        let root = dir.0.join("자료");
+        for folder in [root.clone(), root.join("숨김 폴더"), root.join("빈 폴더")] { fs::create_dir(folder).unwrap(); }
+        fs::write(root.join("숨김 폴더").join("안.txt"), b"inside").unwrap();
+        let secret = root.join("hidden-system.txt");
+        fs::write(&secret, b"secret").unwrap();
+        // Ten minutes ago (not now, and the helper's today's DST rule still applies), half way through
+        // a minute, so DOS's 2 second steps cannot change the minute.
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs();
+        let stamp = UNIX_EPOCH + Duration::from_secs((now - 600) / 60 * 60 + 30);
+        fs::File::options().write(true).open(&secret).unwrap().set_modified(stamp).unwrap();
+        let expected_minute = local_minute(&secret);
+        set_attributes(&secret, HIDDEN | SYSTEM);
+        set_attributes(&root.join("숨김 폴더"), HIDDEN | SYSTEM);
+        let single = dir.0.join("낱개.txt");
+        fs::write(&single, b"single").unwrap();
+        let archive = dir.0.join("out.zip");
+        block_on(compress_to_zip(vec![text(&root), text(&single)], text(&archive))).unwrap();
+
+        let mut zip = zip::ZipArchive::new(fs::File::open(&archive).unwrap()).unwrap();
+        let mut entries: Vec<String> = zip.file_names().map(String::from).collect();
+        entries.sort();
+        let mut expected = vec!["자료/", "자료/hidden-system.txt", "자료/빈 폴더/", "자료/숨김 폴더/", "자료/숨김 폴더/안.txt", "낱개.txt"];
+        expected.sort();
+        assert_eq!(entries, expected);
+        for (name, content) in [("자료/hidden-system.txt", "secret"), ("자료/숨김 폴더/안.txt", "inside"), ("낱개.txt", "single")] {
+            let mut read = String::new();
+            zip.by_name(name).unwrap().read_to_string(&mut read).unwrap();
+            assert_eq!(read, content, "{name}");
+        }
+        let time = zip.by_name("자료/hidden-system.txt").unwrap().last_modified().unwrap();
+        assert_eq!((time.year(), time.month(), time.day(), time.hour(), time.minute()), expected_minute);
+        drop(zip);
+
+        // The extractor the app uses reads the same names, empty folder and time back.
+        let extracted = dir.0.join("extracted");
+        block_on(extract_zip(text(&archive), text(&extracted))).unwrap();
+        assert!(extracted.join("자료").join("빈 폴더").is_dir());
+        let restored = fs::metadata(extracted.join("자료").join("hidden-system.txt")).unwrap().modified().unwrap();
+        let difference = restored.duration_since(stamp).unwrap_or_else(|e| e.duration());
+        assert!(difference < Duration::from_secs(60), "{difference:?}");
+    }
+
+    #[test]
+    fn zip_fails_on_a_junction_instead_of_following_or_omitting_it() {
+        let dir = Dir::new("zip-link");
+        let (root, outside, archive) = (dir.0.join("source"), dir.0.join("outside"), dir.0.join("out.zip"));
+        fs::create_dir(&root).unwrap();
+        fs::create_dir(&outside).unwrap();
+        fs::write(outside.join("keep.txt"), b"outside").unwrap();
+        let link = root.join("junction");
+        junction(&link, &outside);
+        for source in [&root, &link] {
+            let error = block_on(compress_to_zip(vec![text(source)], text(&archive))).unwrap_err();
+            assert!(error.contains("심볼릭 링크 또는 정션") && error.contains("junction"), "{error}");
+        }
+        assert_eq!(names(&dir.0), ["outside", "source"]);
+        fs::remove_dir(&link).unwrap();
+        assert_eq!(fs::read(outside.join("keep.txt")).unwrap(), b"outside");
+    }
+
+    #[test]
+    fn zip_written_inside_its_source_skips_only_its_own_staging_folder() {
+        let dir = Dir::new("zip-inside");
+        let root = dir.0.join("source");
+        fs::create_dir(&root).unwrap();
+        fs::write(root.join("a.txt"), b"a").unwrap();
+        fs::create_dir(root.join(".tiles-transfer-user")).unwrap();
+        let archive = root.join("self.zip");
+        block_on(compress_to_zip(vec![text(&root)], text(&archive))).unwrap();
+        let zip = zip::ZipArchive::new(fs::File::open(&archive).unwrap()).unwrap();
+        let mut entries: Vec<&str> = zip.file_names().collect();
+        entries.sort();
+        assert_eq!(entries, ["source/", "source/.tiles-transfer-user/", "source/a.txt"]);
+    }
+
+    #[test]
+    fn zip_rejects_clashing_top_level_names_and_trailing_dot_or_space_names() {
+        let dir = Dir::new("zip-names");
+        let archive = dir.0.join("out.zip");
+        for (folder, file) in [("one", "x.txt"), ("two", "X.TXT")] {
+            fs::create_dir(dir.0.join(folder)).unwrap();
+            fs::write(dir.0.join(folder).join(file), folder).unwrap();
+        }
+        let error = block_on(compress_to_zip(
+            vec![text(&dir.0.join("one").join("x.txt")), text(&dir.0.join("two").join("X.TXT"))], text(&archive))).unwrap_err();
+        assert!(error.contains("이름이 겹칩니다"), "{error}");
+        fs::write(verbatim(&dir.0.join("one")).join("child."), b"dot").unwrap();
+        fs::write(verbatim(&dir.0).join("top "), b"space").unwrap();
+        for source in [dir.0.join("one"), dir.0.join("top ")] {
+            let error = block_on(compress_to_zip(vec![text(&source)], text(&archive))).unwrap_err();
+            assert!(error.contains("마침표나 공백"), "{error}");
+        }
+        assert!(!archive.exists());
+    }
+
+    // ---- delete_items -------------------------------------------------------
+
+    #[test]
+    fn permanent_delete_removes_only_the_exact_trailing_dot_or_space_item() {
+        let dir = Dir::new("delete");
+        let exact = verbatim(&dir.0);
+        for name in ["report", "report.", "notes", "notes "] { fs::write(exact.join(name), name).unwrap(); }
+        for name in ["folder", "folder."] {
+            fs::create_dir(exact.join(name)).unwrap();
+            fs::write(exact.join(name).join("in."), name).unwrap();
+            fs::write(exact.join(name).join("in"), name).unwrap();
+        }
+        let targets = ["report.", "notes ", "folder."].map(|name| text(&dir.0.join(name))).to_vec();
+        block_on(delete_items(targets.clone())).unwrap();
+        assert_eq!(names(&exact), ["folder", "notes", "report"]);
+        assert_eq!(fs::read_to_string(exact.join("report")).unwrap(), "report");
+        assert_eq!(fs::read_to_string(exact.join("notes")).unwrap(), "notes");
+        assert_eq!(names(&exact.join("folder")), ["in", "in."]);
+        // Once `report.` is gone, asking again must not fall through to `report`.
+        assert!(block_on(delete_items(targets)).is_err());
+        assert_eq!(names(&exact), ["folder", "notes", "report"]);
+    }
+
+    #[test]
+    fn a_trailing_dot_folder_is_not_listed_as_its_sibling() {
+        let dir = Dir::new("list");
+        let exact = verbatim(&dir.0);
+        for name in ["folder", "folder."] { fs::create_dir(exact.join(name)).unwrap(); }
+        fs::write(exact.join("folder").join("visible"), "x").unwrap();
+        let error = enumerate_dir(&text(&dir.0.join("folder.")), false).err().unwrap();
+        assert!(error.contains("열 수 없습니다"), "{error}");
+        assert!(enumerate_dir(&text(&dir.0.join("folder.").join("sub")), false).is_err());
+        assert_eq!(enumerate_dir(&text(&dir.0.join("folder")), false).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn rename_acts_on_the_exact_trailing_dot_item_and_refuses_inside_such_a_folder() {
+        let dir = Dir::new("rename");
+        let exact = verbatim(&dir.0);
+        for name in ["report", "report."] { fs::write(exact.join(name), name).unwrap(); }
+        for name in ["folder", "folder."] { fs::create_dir(exact.join(name)).unwrap(); fs::write(exact.join(name).join("a.txt"), name).unwrap(); }
+        block_on(rename_item(text(&dir.0.join("report.")), "report2".into())).unwrap();
+        assert_eq!(fs::read_to_string(exact.join("report")).unwrap(), "report");
+        assert_eq!(fs::read_to_string(exact.join("report2")).unwrap(), "report.");
+        assert!(block_on(rename_item(text(&dir.0.join("folder.").join("a.txt")), "b.txt".into())).is_err());
+        assert_eq!(names(&exact.join("folder")), ["a.txt"]);
+    }
+
+    // ---- cross-volume move --------------------------------------------------
+
+    /// The production copy, with the source rename failing as it does between drives.
+    fn cross_volume_move(src: &Path, dst: &Path, after_copy: &dyn Fn()) -> std::io::Result<bool> {
+        file_transfer::transfer_with(src, dst, false, true, &|| Ok(()),
+            &mut |from, to| {
+                copy_for_paste(from, to, true, &mut |_| Ok(()), &|| Ok(()))?;
+                after_copy();
+                Ok(())
+            },
+            &mut |from, to| if from == src { Err(std::io::Error::from_raw_os_error(17)) } else { file_transfer::rename_absent(from, to) })
+    }
+
+    #[test]
+    fn cross_volume_move_keeps_what_was_added_or_changed_while_copying() {
+        let dir = Dir::new("move-late");
+        let (src, dst) = (dir.0.join("source"), dir.0.join("target"));
+        for folder in [src.clone(), src.join("sub"), src.join("locked")] { fs::create_dir(folder).unwrap(); }
+        fs::write(src.join("keep.txt"), b"keep").unwrap();
+        fs::write(src.join("sub").join("inner.txt"), b"inner").unwrap();
+        fs::write(src.join("changed.txt"), b"before").unwrap();
+        let old = |days: u64| SystemTime::now() - Duration::from_secs(days * 86_400);
+        let write_dated = |path: &Path, data: &[u8], when: SystemTime| {
+            fs::write(path, data).unwrap();
+            fs::File::options().write(true).open(path).unwrap().set_modified(when).unwrap();
+        };
+        write_dated(&src.join("swapped.txt"), b"first", old(3));
+        fs::write(src.join("locked").join("object"), b"object").unwrap();
+        set_attributes(&src.join("locked").join("object"), READONLY);
+        set_attributes(&src.join("locked"), READONLY);
+        let error = cross_volume_move(&src, &dst, &|| {
+            fs::write(src.join("sub").join("late.txt"), b"late").unwrap();
+            fs::create_dir(src.join("late-folder")).unwrap();
+            // Must not be mistaken for `keep.txt`.
+            fs::write(verbatim(&src).join("keep.txt."), b"dot").unwrap();
+            std::thread::sleep(Duration::from_millis(50)); // past the file clock's step
+            fs::write(src.join("changed.txt"), b"after!").unwrap(); // same size
+            // Replaced by another file of the same size whose time is also from before the copy.
+            let other = dir.0.join("other.txt");
+            write_dated(&other, b"other", old(2));
+            fs::remove_file(src.join("swapped.txt")).unwrap();
+            fs::rename(&other, src.join("swapped.txt")).unwrap();
+        }).unwrap_err();
+        let message = error.to_string();
+        assert!(message.contains("복사는 완료했지만 원본을 지우지 못했습니다") && message.contains("항목 5개"), "{message}");
+        assert_eq!(names(&src), ["changed.txt", "keep.txt.", "late-folder", "sub", "swapped.txt"]);
+        assert_eq!(fs::read(src.join("swapped.txt")).unwrap(), b"other");
+        assert_eq!(fs::read(dst.join("swapped.txt")).unwrap(), b"first");
+        assert_eq!(names(&src.join("sub")), ["late.txt"]);
+        assert_eq!(fs::read(src.join("changed.txt")).unwrap(), b"after!");
+        assert_eq!(fs::read(dst.join("changed.txt")).unwrap(), b"before");
+        assert_eq!(fs::read(dst.join("keep.txt")).unwrap(), b"keep");
+        assert_eq!(fs::read(dst.join("sub").join("inner.txt")).unwrap(), b"inner");
+        assert_eq!(fs::read(dst.join("locked").join("object")).unwrap(), b"object");
+        assert_eq!(names(&dir.0), ["source", "target"]);
+    }
+
+    /// A real move between drives: the temp folder (C:) to this crate's `target` (another drive here).
+    /// Run with `-- --ignored` on a PC whose source tree is not on the temp folder's drive.
+    #[test]
+    #[ignore]
+    fn a_real_move_between_drives_removes_the_whole_source() {
+        let dir = Dir::new("real-move");
+        let src = dir.0.join("source");
+        let target = Path::new(env!("CARGO_MANIFEST_DIR")).join("target").join(format!("tiles-real-move-{}", std::process::id()));
+        let drive = |p: &Path| p.components().next().map(|c| c.as_os_str().to_ascii_lowercase());
+        assert_ne!(drive(&src), drive(&target), "needs two drives");
+        fs::create_dir_all(&target).unwrap();
+        for folder in [src.clone(), src.join("sub"), src.join("empty")] { fs::create_dir(folder).unwrap(); }
+        fs::write(src.join("plain.txt"), b"plain").unwrap();
+        fs::write(src.join("sub").join("read-only.bin"), vec![7u8; 300_000]).unwrap();
+        let old = src.join("sub").join("old.txt");
+        fs::write(&old, b"old").unwrap();
+        fs::File::options().write(true).open(&old).unwrap().set_modified(SystemTime::now() - Duration::from_secs(400 * 86_400)).unwrap();
+        set_attributes(&src.join("sub").join("read-only.bin"), READONLY | HIDDEN);
+        std::thread::sleep(Duration::from_millis(50));
+        let dst = target.join("moved");
+        let result = file_transfer::transfer(&src, &dst, false, true, &|| Ok(()),
+            &mut |from, to| copy_for_paste(from, to, true, &mut |_| Ok(()), &|| Ok(())));
+        let outcome = (result.as_ref().map_err(|e| e.to_string()).cloned(), src.exists(),
+            names(&dst), dst.join("sub").exists().then(|| names(&dst.join("sub"))));
+        let _ = fs::remove_dir_all(&target);
+        assert_eq!(outcome.0, Ok(false), "not a rename");
+        assert!(!outcome.1, "source removed");
+        assert_eq!(outcome.2, ["empty", "plain.txt", "sub"]);
+        assert_eq!(outcome.3.unwrap(), ["old.txt", "read-only.bin"]);
+    }
+
+    #[test]
+    fn cross_volume_move_removes_read_only_files_and_folders() {
+        let dir = Dir::new("move-readonly");
+        let (src, dst) = (dir.0.join("source"), dir.0.join("target"));
+        fs::create_dir(&src).unwrap();
+        fs::create_dir(src.join("objects")).unwrap();
+        fs::write(src.join("objects").join("pack"), b"pack").unwrap();
+        set_attributes(&src.join("objects").join("pack"), READONLY | HIDDEN);
+        set_attributes(&src.join("objects"), READONLY);
+        set_attributes(&src, READONLY);
+        cross_volume_move(&src, &dst, &|| {}).unwrap();
+        assert!(!src.exists());
+        assert_eq!(fs::read(dst.join("objects").join("pack")).unwrap(), b"pack");
+
+        let (file, moved) = (dir.0.join("single"), dir.0.join("moved"));
+        fs::write(&file, b"single").unwrap();
+        set_attributes(&file, READONLY);
+        cross_volume_move(&file, &moved, &|| {}).unwrap();
+        assert!(!file.exists());
+        assert_eq!(fs::read(&moved).unwrap(), b"single");
+        assert_eq!(names(&dir.0), ["moved", "target"]);
+    }
+
+    #[test]
+    fn cross_volume_move_of_a_junction_removes_only_the_link() {
+        let dir = Dir::new("move-link");
+        let (outside, link, dst) = (dir.0.join("outside"), dir.0.join("link"), dir.0.join("target"));
+        fs::create_dir(&outside).unwrap();
+        fs::write(outside.join("keep.txt"), b"keep").unwrap();
+        junction(&link, &outside);
+        cross_volume_move(&link, &dst, &|| {}).unwrap();
+        assert!(fs::symlink_metadata(&link).is_err());
+        assert_eq!(fs::read(outside.join("keep.txt")).unwrap(), b"keep");
+        assert_eq!(fs::read(dst.join("keep.txt")).unwrap(), b"keep");
+    }
+
+    #[test]
+    fn a_trailing_dot_child_refuses_copy_and_move_and_keeps_the_source() {
+        let dir = Dir::new("move-dot");
+        let (src, dst) = (dir.0.join("source"), dir.0.join("target"));
+        fs::create_dir(&src).unwrap();
+        fs::write(src.join("a"), b"plain").unwrap();
+        fs::write(verbatim(&src).join("a."), b"dot").unwrap();
+        fs::write(src.join("ok.txt"), b"ok").unwrap();
+        let moved = cross_volume_move(&src, &dst, &|| {}).unwrap_err();
+        let copied = copy_for_paste(&src, &dir.0.join("copy"), false, &mut |_| Ok(()), &|| Ok(())).unwrap_err();
+        for error in [moved, copied] {
+            assert!(error.to_string().contains("마침표나 공백"), "{error}");
+        }
+        assert!(!dst.exists());
+        assert_eq!(names(&src), ["a", "a.", "ok.txt"]);
+        assert_eq!(fs::read(src.join("a")).unwrap(), b"plain");
+        assert_eq!(fs::read(verbatim(&src).join("a.")).unwrap(), b"dot");
+        assert!(!names(&dir.0).iter().any(|name| name.starts_with(".tiles-transfer-")));
+    }
+
+    #[test]
+    fn native_menu_is_refused_for_trailing_dot_or_space_names() {
+        // Nothing exists at these paths, so a missing guard fails in parsing and no menu opens.
+        for path in [r"C:\tiles-no-such-folder\report.", r"C:\tiles-no-such-folder \report"] {
+            let result = unsafe {
+                shell_context_menu_impl(windows::Win32::Foundation::HWND::default(), &[path.to_string()])
+            }.unwrap();
+            assert!(!result.acted && result.invoke_error.is_some(), "{path}");
+        }
+    }
+}
+
 } // end pub mod commands
 
 // Public compatibility exports; implementations belong to media-core.

@@ -25,6 +25,12 @@ test('recycle failure never escalates to permanent deletion',async()=>{
  const f=functions(list,['performDelete'],{deletingRef:{current:false},sorted:[],postDeleteFocusRef:{current:null},deleteItems:async()=>permanent++,recycleItems:async()=>({status:'failed',canPermanent:true,message:'failed'}),alert:message=>alerts.push(message),setSelected(){},load(){}});
  await f.performDelete(['D:\\file.txt'],false);assert.equal(permanent,0);assert.equal(alerts.length,1);
 });
+test('a refused recycle keeps the selection and does not claim anything was processed',async()=>{
+ let permanent=0,cleared=0,loads=0;const alerts=[];
+ const f=functions(list,['performDelete'],{deletingRef:{current:false},sorted:[],postDeleteFocusRef:{current:null},deleteItems:async()=>permanent++,recycleItems:async()=>({status:'refused',canPermanent:true,message:'nothing moved'}),alert:message=>alerts.push(message),setSelected(){cleared++;},load(){loads++;}});
+ await f.performDelete(['D:\\report.'],false);
+ assert.deepEqual(alerts,['nothing moved']);assert.equal(permanent,0);assert.equal(cleared,0);assert.equal(loads,0);
+});
 test('an outstanding deletion cannot be submitted twice',async()=>{
  let complete,calls=0;const deletingRef={current:false};const wait=new Promise(resolve=>complete=resolve);
  const f=functions(list,['performDelete'],{deletingRef,sorted:[],postDeleteFocusRef:{current:null},deleteItems:async()=>{calls++;await wait;},setSelected(){},load(){},alert(){}});

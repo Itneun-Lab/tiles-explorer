@@ -36,11 +36,13 @@ test('the install check is the tab start\'s own PATH walk, side by side, with "u
  assert.match(walk,/if unsure \{ Lookup::Unknown \} else \{ Lookup::Missing \}/);
 });
 
-test('a CLI written as a bare name makes that tab skip the current folder, and only that tab',()=>{
+test('a CLI written as a bare name or found as a batch shim makes that tab skip the current folder, and only that tab',()=>{
  const rust=read('library/cmd-lib/src-tauri/src/cli_launch.rs');
  assert.match(rust,/const NO_CURRENT_FOLDER: &str = "NoDefaultCurrentDirectoryInExePath";/);
- assert.match(rust,/if bare \{ cmd\.env\(NO_CURRENT_FOLDER, "1"\); \}/);
- assert.equal((rust.match(/cmd\.env\(NO_CURRENT_FOLDER/g)??[]).length,1,'set in one place, under `bare`');
+ assert.match(rust,/Lookup::Found\(path\) if quotable\(path\) => \(quoted\(path\), is_batch\(path\)\)/,'a batch shim found by full path still needs it');
+ assert.match(rust,/skip_current \|= needs;/);
+ assert.match(rust,/if skip_current \{ cmd\.env\(NO_CURRENT_FOLDER, "1"\); \}/);
+ assert.equal((rust.match(/cmd\.env\(NO_CURRENT_FOLDER/g)??[]).length,1,'set in one place, under `skip_current`');
 });
 
 test('pty_resize resizes outside the tab map lock, and the exit only tries that lock',()=>{

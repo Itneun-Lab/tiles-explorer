@@ -184,4 +184,6 @@ npm run tauri dev
 - Windows 전용 (ConPTY 의존)
 - 탭을 닫으면 그 탭에서 시작한 콘솔 프로그램(숨겨 띄운 dev 서버, `start cmd` 로 연 창 포함)도 끝난다. 창 프로그램(브라우저, VS Code 등)은 남는다(`src-tauri/src/job.rs`). 앱 자체를 닫을 때는 이 정리를 하지 않는다.
 - 관리자 팝업 창은 임베딩 불가 (UAC 보안 제약)
+- CMD 탭(AI CLI 탭 포함)과 관리자 CMD는 드라이브 문자가 없는 작업 폴더(`\\서버\공유` 같은 네트워크 경로)에서 열지 않는다. cmd.exe가 그런 폴더 대신 `C:\Windows`에서 시작하기 때문이다. 드라이브 문자로 연결한 경로나 PowerShell을 쓴다.
+- AI CLI가 npm의 배치 shim(`codex.cmd` 등)이거나 전체 경로를 알 수 없으면, 그 탭에서는 현재 폴더의 프로그램을 이름만으로 실행하지 않는다(`NoDefaultCurrentDirectoryInExePath`). 현재 폴더의 프로그램은 `.\이름`으로 실행한다.
 - PowerShell은 `cmd.exe` → `powershell.exe`로 변경하면 사용 가능

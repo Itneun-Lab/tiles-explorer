@@ -214,6 +214,7 @@ pub async fn pty_create(
     // The shell from System32, TERM/COLORTERM, and the CLI's full path (cli_launch.rs). Walks PATH
     // (a network share in it can be slow), so off the async threads.
     let cwd = launch::directory(initial_path.as_deref())?;
+    launch::check_shell_directory(&cli_launch::trusted_shell(shell.as_deref().unwrap_or("cmd.exe")), &cwd)?;
     let (cmd, shell_bin) = tauri::async_runtime::spawn_blocking(move || cli_launch::tab_command(shell.as_deref(), args, cwd, None))
         .await
         .map_err(|e| format!("터미널 시작 준비 오류: {e}"))?;

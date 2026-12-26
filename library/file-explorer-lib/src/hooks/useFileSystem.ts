@@ -268,7 +268,7 @@ export async function runShell(kind: ShellKind, path: string): Promise<void> {
 /** 휴지통 이동 결과. status: 전부('ok') / 일부만('partial') / 취소('cancelled') / 실패('failed').
  *  canPermanent: 실패 시 영구 삭제 폴백이 안전·합리적인지(잠긴 파일 등 일시적 실패는 false). */
 export interface RecycleOutcome {
-  status: 'ok' | 'partial' | 'cancelled' | 'failed';
+  status: 'ok' | 'partial' | 'cancelled' | 'refused' | 'failed';
   message: string | null;
   canPermanent: boolean;
 }

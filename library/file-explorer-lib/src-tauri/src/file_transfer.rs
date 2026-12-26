@@ -4,6 +4,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::SystemTime;
 
 pub(crate) fn exists(path: &Path) -> io::Result<bool> {
     match fs::symlink_metadata(path) {
@@ -80,6 +81,110 @@ pub(crate) fn remove_entry(path: &Path) -> io::Result<()> {
     } else {
         fs::remove_file(path)
     }
+}
+
+/// What a cross-volume move left at its source.
+#[derive(Default)]
+struct Leftovers {
+    paths: Vec<PathBuf>,
+    error: Option<io::Error>,
+}
+
+impl Leftovers {
+    fn keep(&mut self, path: &Path, error: Option<io::Error>) {
+        self.paths.push(path.to_path_buf());
+        if self.error.is_none() { self.error = error; }
+    }
+}
+
+/// Removes one file or empty folder, read-only ones included.
+fn remove_one(path: &Path, metadata: &fs::Metadata) -> io::Result<()> {
+    let permissions = metadata.permissions();
+    if permissions.readonly() {
+        let mut writable = permissions.clone();
+        writable.set_readonly(false);
+        fs::set_permissions(path, writable)?;
+    }
+    let result = if metadata.is_dir() { fs::remove_dir(path) } else { fs::remove_file(path) };
+    if result.is_err() && permissions.readonly() {
+        let _ = fs::set_permissions(path, permissions);
+    }
+    result
+}
+
+/// Equal write times. FAT (2 s) and exFAT (10 ms) destinations store them rounded.
+fn same_write_time(source: &fs::Metadata, copy: &fs::Metadata) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        const TEN_MS: u64 = 100_000; // in 100 ns units
+        let (source, copy) = (source.last_write_time(), copy.last_write_time());
+        source == copy || (copy % TEN_MS == 0 && source.abs_diff(copy) <= 20_000_000)
+    }
+    #[cfg(not(windows))]
+    { source.modified().ok() == copy.modified().ok() }
+}
+
+/// Bottom-up: a file goes only if `dst` holds a file of the same size and write time and it has not
+/// been written since the copy started; a folder only once empty. Everything else stays. Links are not followed.
+fn remove_copied(src: &Path, dst: &Path, copy_started: SystemTime, left: &mut Leftovers) {
+    let metadata = match fs::symlink_metadata(src) {
+        Ok(metadata) => metadata,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return,
+        Err(e) => return left.keep(src, Some(e)),
+    };
+    if metadata.file_type().is_symlink() {
+        return left.keep(src, None);
+    }
+    if metadata.is_dir() {
+        let entries = match fs::read_dir(src).and_then(|entries| entries.collect::<io::Result<Vec<_>>>()) {
+            Ok(entries) => entries,
+            Err(e) => return left.keep(src, Some(e)),
+        };
+        let kept_before = left.paths.len();
+        for entry in entries {
+            let name = entry.file_name();
+            // Such a name can only have appeared during the copy, and would alias its sibling here.
+            if crate::file_safety::has_trailing_dot_or_space(Path::new(&name)) {
+                left.keep(&entry.path(), None);
+            } else {
+                remove_copied(&entry.path(), &dst.join(&name), copy_started, left);
+            }
+        }
+        if left.paths.len() > kept_before { return; }
+        // A folder created after the copy passed by is not in the destination.
+        if !dst.is_dir() { return left.keep(src, None); }
+    } else {
+        // CopyFileEx gives the copy its source's write time, on the source's own clock. A source written
+        // or replaced since then, or copied by the share-mode fallback (no time, no streams), no longer
+        // matches. `copy_started` adds this PC's clock, for a write within the same time stamp.
+        let copied = fs::symlink_metadata(dst).is_ok_and(|copy| copy.is_file() && copy.len() == metadata.len()
+            && same_write_time(&metadata, &copy));
+        let unchanged = metadata.modified().is_ok_and(|modified| modified < copy_started);
+        if !copied || !unchanged { return left.keep(src, None); }
+    }
+    if let Err(e) = remove_one(src, &metadata) {
+        left.keep(src, Some(e));
+    }
+}
+
+/// Source cleanup after a cross-volume move. The copy saw only what existed while it ran, so this
+/// deletes what the published destination holds and reports the rest instead of removing the tree.
+fn remove_copied_source(src: &Path, dst: &Path, copy_started: SystemTime) -> io::Result<()> {
+    let mut left = Leftovers::default();
+    match fs::symlink_metadata(src) {
+        // The user moved a link itself: its content was copied, and only the link goes.
+        Ok(metadata) if metadata.file_type().is_symlink() => {
+            if let Err(e) = remove_entry(src) { left.keep(src, Some(e)); }
+        }
+        _ => remove_copied(src, dst, copy_started, &mut left),
+    }
+    if left.paths.is_empty() { return Ok(()); }
+    let examples = left.paths.iter().take(3).map(|p| p.display().to_string()).collect::<Vec<_>>().join(", ");
+    let cause = left.error.map(|e| format!(" 첫 오류: {e}.")).unwrap_or_default();
+    Err(io::Error::new(io::ErrorKind::Other, format!(
+        "'{}'에 복사는 완료했지만 원본을 지우지 못했습니다: 복사본과 다르거나(복사 중에 생기거나 바뀐 항목) 삭제할 수 없는 항목 {}개를 남겨 두었습니다. 예: {examples}.{cause} 남은 원본을 확인하세요: {}",
+        dst.display(), left.paths.len(), src.display())))
 }
 
 struct Stage {
@@ -191,7 +296,7 @@ pub(crate) fn transfer(
     )
 }
 
-fn transfer_with(
+pub(crate) fn transfer_with(
     src: &Path,
     dst: &Path,
     replace: bool,
@@ -233,6 +338,7 @@ fn transfer_with(
     // Cross-volume move = Windows Explorer's copy-then-delete: the copy is staged and
     // published first, and the source is removed only after the destination is in place.
     let mut copied_for_move = false;
+    let mut copy_started = SystemTime::UNIX_EPOCH;
     let prepare = (|| {
         if moving {
             match rename(src, &stage.payload) {
@@ -244,6 +350,7 @@ fn transfer_with(
                 Err(e) => return Err(e),
             }
         }
+        copy_started = SystemTime::now();
         copy(src, &stage.payload)
     })();
     if let Err(e) = prepare {
@@ -279,10 +386,8 @@ fn transfer_with(
         stage.backed_up = false;
     }
     if copied_for_move {
-        // The destination is complete; a failed delete leaves both copies (never neither).
-        remove_entry(src).map_err(|e| io::Error::new(e.kind(), format!(
-            "'{}'에 복사는 완료했지만 원본을 지우지 못했습니다: {e}. 원본이 그대로 남아 있습니다: {}",
-            dst.display(), src.display())))?;
+        // The destination is complete; whatever cannot be removed safely stays at the source.
+        remove_copied_source(src, dst, copy_started)?;
     }
     Ok(renamed)
 }

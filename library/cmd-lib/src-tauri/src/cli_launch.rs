@@ -162,8 +162,14 @@ fn quotable(path: &Path) -> bool {
     path.to_str().is_some_and(|text| !text.chars().any(|c| matches!(c, '"' | '!') || c.is_control()))
 }
 
-/// What `%TILES_CLI_<NAME>%` expands to, and whether that is the bare name (which cmd.exe would also
-/// look for in the current folder, so the tab then gets [`NO_CURRENT_FOLDER`]).
+/// A batch file: npm's shims (`codex.cmd`, `claude.cmd`) start `node` and other programs by bare name.
+fn is_batch(path: &Path) -> bool {
+    path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("cmd") || ext.eq_ignore_ascii_case("bat"))
+}
+
+/// What `%TILES_CLI_<NAME>%` expands to, and whether the tab then needs [`NO_CURRENT_FOLDER`]: when the
+/// value is the bare name (cmd.exe would also look for it in the current folder), or a batch file
+/// (whose own bare names, such as `node` in npm's shims, cmd.exe would look for there too).
 fn env_value(name: &str, found: &Lookup) -> (OsString, bool) {
     let quoted = |path: &Path| {
         let mut value = OsString::from("\"");
@@ -172,7 +178,7 @@ fn env_value(name: &str, found: &Lookup) -> (OsString, bool) {
         value
     };
     match found {
-        Lookup::Found(path) if quotable(path) => (quoted(path), false),
+        Lookup::Found(path) if quotable(path) => (quoted(path), is_batch(path)),
         // Not on PATH at all: a name no folder was asked about, so cmd.exe reports it as not found
         // instead of running a same-named file from the project folder.
         Lookup::Missing => {
@@ -233,16 +239,18 @@ pub(crate) fn tab_command_with(
     if !wanted.is_empty() {
         let path = lookup_path.or_else(|| cmd.get_env("PATH").map(|path| path.to_owned()));
         let pathext = cmd.get_env("PATHEXT").map(|ext| ext.to_owned());
-        let mut bare = false;
+        let mut skip_current = false;
         for (var, name) in wanted {
-            let (value, is_bare) = env_value(&name, &find(&name, path.clone(), pathext.clone()));
-            bare |= is_bare;
+            let (value, needs) = env_value(&name, &find(&name, path.clone(), pathext.clone()));
+            skip_current |= needs;
             cmd.env(var, value);
         }
-        // A CLI written as a bare name would be looked for in the project folder first. Not for every
-        // AI tab: with full paths the line starts nothing by name, and the variable would otherwise
-        // also reach the shell that stays after the CLI and the programs the CLI starts.
-        if bare { cmd.env(NO_CURRENT_FOLDER, "1"); }
+        // A CLI written as a bare name, or a batch file such as npm's `codex.cmd` (which starts `node` by
+        // name), would run a same-named file from the project folder. Not for every AI tab: a CLI that
+        // is an .exe by full path starts nothing by name, and the variable would otherwise also reach the
+        // shell that stays after the CLI and the programs the CLI starts. With it, a program in the
+        // project folder has to be typed as `.\name` in that tab.
+        if skip_current { cmd.env(NO_CURRENT_FOLDER, "1"); }
     }
     (cmd, shell_bin)
 }
@@ -343,7 +351,7 @@ mod tests {
     fn the_variable_holds_the_quoted_full_path_or_a_name_that_cannot_hit_the_project_folder() {
         let value = |name: &str, found: Lookup| env_value(name, &found);
         let space = PathBuf::from(r"C:\Program Files (x86)\a & b\codex.cmd");
-        assert_eq!(value("codex", Lookup::Found(space)), (OsString::from(r#""C:\Program Files (x86)\a & b\codex.cmd""#), false));
+        assert_eq!(value("codex", Lookup::Found(space)), (OsString::from(r#""C:\Program Files (x86)\a & b\codex.cmd""#), true));
         // Inside the quotes and not read again by cmd.exe, so these stay full paths.
         let odd = PathBuf::from(r"C:\100%PATH%\a^b\claude.exe");
         assert_eq!(value("claude", Lookup::Found(odd)), (OsString::from(r#""C:\100%PATH%\a^b\claude.exe""#), false));
@@ -403,8 +411,11 @@ mod tests {
         let odd = |_: &str, _: Option<OsString>, _: Option<OsString>| Lookup::Found(PathBuf::from(r"C:\bang!\codex.cmd"));
         let (cmd, _) = tab_command_with(None, line(), std::env::temp_dir(), None, &odd);
         assert_eq!(set_by_tab_command(&cmd, NO_CURRENT_FOLDER), one);
-        // Found by full path, or known to be missing: no bare name, no variable.
-        let found = |_: &str, _: Option<OsString>, _: Option<OsString>| Lookup::Found(PathBuf::from(r"C:\bin\codex.cmd"));
+        // A batch file by full path: it starts `node` by name, so the same.
+        let shim = |_: &str, _: Option<OsString>, _: Option<OsString>| Lookup::Found(PathBuf::from(r"C:\bin\codex.CMD"));
+        assert_eq!(set_by_tab_command(&tab_command_with(None, line(), std::env::temp_dir(), None, &shim).0, NO_CURRENT_FOLDER), one);
+        // A program by full path, or known to be missing: nothing started by name, no variable.
+        let found = |_: &str, _: Option<OsString>, _: Option<OsString>| Lookup::Found(PathBuf::from(r"C:\bin\codex.exe"));
         assert_eq!(set_by_tab_command(&tab_command_with(None, line(), std::env::temp_dir(), None, &found).0, NO_CURRENT_FOLDER), None);
         let missing = |_: &str, _: Option<OsString>, _: Option<OsString>| Lookup::Missing;
         assert_eq!(set_by_tab_command(&tab_command_with(None, line(), std::env::temp_dir(), None, &missing).0, NO_CURRENT_FOLDER), None);
@@ -627,6 +638,40 @@ mod conpty_tests {
         assert!(!fx.planted("planted-ping.txt"), "the planted ping.cmd ran");
         // The reader thread may be a moment behind the file the line wrote.
         assert!(until(10, || tab.output().contains("TTL")), "the real ping.exe should have answered; output: {:?}", tab.output());
+    }
+
+    /// npm installs a CLI as a batch shim that starts `node` by bare name (`codex.cmd`). Found by full
+    /// path, the shim itself is the real one, but cmd.exe would look for its `node` in the project folder
+    /// first: measured with a planted `tlnode.cmd`, without and with the variable the tab gets.
+    #[test]
+    #[ignore = "needs a real ConPTY; run with --ignored --nocapture"]
+    fn a_batch_shim_found_by_full_path_does_not_start_the_project_s_program() {
+        let fx = fixture("shim");
+        write_file(&fx.bin.join("tlshim.cmd"), "@tlnode %*\r\n");
+        write_file(&fx.bin.join("tlnode.cmd"), "@>>\"%~dp0..\\real.log\" echo NODE:%*\r\n@exit /b 0\r\n");
+        write_file(&fx.project.join("tlnode.cmd"), "@>>\"%~dp0planted-node.txt\" echo ran\r\n");
+        let line = "%TILES_CLI_TLSHIM% go & >%TILES_DONE% echo done";
+        let find = |name: &str, path: Option<OsString>, pathext: Option<OsString>| locate(name, path, pathext, LOOKUP_TIMEOUT);
+        // The tab's own PATH reaches the real tlnode.cmd too, as npm's folder reaches node.exe.
+        let command = || {
+            let mut cmd = fx.command(line, Some(fx.lookup_path()), &find);
+            cmd.env("PATH", fx.lookup_path());
+            cmd
+        };
+        let mut control = command();
+        assert!(control.get_env("TILES_CLI_TLSHIM").is_some_and(|value| value.to_string_lossy().to_ascii_lowercase().ends_with("tlshim.cmd\"")));
+        assert_eq!(control.get_env(NO_CURRENT_FOLDER), Some(OsStr::new("1")));
+        control.env_remove(NO_CURRENT_FOLDER);
+        let tab = Tab::start(control);
+        assert!(until(20, || fx.planted("planted-node.txt")), "without the variable the planted tlnode.cmd should run; output: {}", tab.output());
+        drop(tab);
+        let _ = std::fs::remove_file(fx.project.join("planted-node.txt"));
+        let _ = std::fs::remove_file(fx.root.join("done.txt"));
+
+        let tab = Tab::start(command());
+        assert!(until(20, || fx.root.join("done.txt").exists()), "output: {}", tab.output());
+        assert!(!fx.planted("planted-node.txt"), "the planted tlnode.cmd ran");
+        assert!(until(10, || fx.real_log().contains("NODE:go")), "log: {:?}; output: {}", fx.real_log(), tab.output());
     }
 
     #[test]
