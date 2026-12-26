@@ -1,0 +1,68 @@
+/* Four opt-in themes; shared by the integrated app and standalone viewers.
+   Explicit aliases prevent inheriting resolved colors from the default ink root. */
+:is([data-theme="classic-light"],[data-theme="classic-dark"],[data-theme="vscode-light"],[data-theme="vscode-dark"]) {
+  --r-1:4px; --r-2:6px; --r-3:8px; --w-radius:6px;
+  --chip-bg:var(--panel-2); --grid-head:var(--tabbar); --rownum-bg:var(--panel-2);
+  --grid-line:var(--border); --cell-sel:var(--sel-bg); --sel-bar:var(--accent); --focus-ring:var(--accent);
+  --ic-folder:#d6b366; --ic-drive:#95abc4; --ic-desktop:#79b8ff; --ic-download:#73bb92;
+  --ic-doc:#89b5e6; --ic-photo:#d2a8d9; --ic-music:#dba57b; --ic-video:#dba57b;
+  --ic-xlsx:#74be8f; --ic-csv:var(--ic-xlsx); --ic-exe:#aab8c6; --ic-zip:var(--ic-folder);
+  --ic-svg:#c9a0e5; --ic-txt:#aab8c6; --ic-lnk:var(--ic-doc); --ic-json:#d6b366;
+  --ic-req:var(--ic-txt); --ic-ini:var(--ic-txt); --ic-generic:var(--ic-txt);
+  --st-ok:#73bb92; --st-bad:#f29b98; --st-warn:#e5bc74;
+  --w-bg:var(--app-bg); --w-titlebar:var(--titlebar); --w-toolbar:var(--tabbar);
+  --w-sidebar:var(--panel-2); --w-content:var(--panel); --w-statusbar:var(--titlebar); --w-field:var(--field);
+  --w-border:var(--border); --w-border-strong:var(--border-strong);
+  --w-text1:var(--fg-1); --w-text2:var(--fg-2); --w-text3:var(--fg-3);
+  --w-accent:var(--accent); --w-accent-text:var(--on-accent);
+  --w-sel-bg:var(--sel-bg); --w-sel-text:var(--sel-fg);
+  --w-folder:var(--ic-folder); --w-ic-doc:var(--ic-doc); --w-ic-sheet:var(--ic-xlsx);
+  --w-ic-img:var(--ic-photo); --w-ic-video:var(--ic-video); --w-ic-pdf:var(--st-bad); --w-ic-slide:var(--ic-video);
+  --w-ok:var(--st-ok); --w-bad:var(--st-bad); --w-danger:var(--st-bad); --w-warn:var(--st-warn);
+}
+[data-theme="classic-light"] {
+  color-scheme:light;
+  --app-bg:#ededed; --titlebar:#f3f3f3; --tabbar:#f3f3f3;
+  --panel:#ffffff; --panel-2:#f3f3f3; --panel-3:#e8e8e8; --field:#ffffff;
+  --border:#d3d3d3; --border-strong:#a0a0a0; --divider:#d3d3d3;
+  --fg-1:#202020; --fg-2:#5b5b5b; --fg-3:#666666;
+  --accent:#0067c0; --accent-2:#0056a1; --on-accent:#ffffff;
+  --sel-bg:#d9eaff; --sel-fg:#163b60;
+  --w-hover:#edf0f3; --w-shadow:0 12px 36px #20202026;
+}
+[data-theme="classic-dark"] {
+  color-scheme:dark;
+  --app-bg:#181818; --titlebar:#252525; --tabbar:#252525;
+  --panel:#202020; --panel-2:#202020; --panel-3:#303030; --field:#181818;
+  --border:#3e3e3e; --border-strong:#666666; --divider:#3e3e3e;
+  --fg-1:#ececec; --fg-2:#b6b6b6; --fg-3:#a4a4a4;
+  --accent:#79b8ff; --accent-2:#a3cfff; --on-accent:#102030;
+  --sel-bg:#304760; --sel-fg:#edf5ff;
+  --w-hover:#2e2e2e; --w-shadow:0 16px 40px #0008;
+}
+[data-theme="vscode-light"] {
+  color-scheme:light;
+  --app-bg:#e5e5e5; --titlebar:#f8f8f8; --tabbar:#f8f8f8;
+  --panel:#ffffff; --panel-2:#f8f8f8; --panel-3:#e8e8e8; --field:#ffffff;
+  --border:#cecece; --border-strong:#9e9e9e; --divider:#cecece;
+  --fg-1:#1f1f1f; --fg-2:#616161; --fg-3:#666666;
+  --accent:#005fb8; --accent-2:#004d96; --on-accent:#ffffff;
+  --sel-bg:#cce5ff; --sel-fg:#173d65;
+  --w-hover:#ededed; --w-shadow:0 12px 36px #1f1f1f26;
+}
+[data-theme="vscode-dark"] {
+  color-scheme:dark;
+  --app-bg:#181818; --titlebar:#181818; --tabbar:#181818;
+  --panel:#1f1f1f; --panel-2:#181818; --panel-3:#2a2d2e; --field:#252526;
+  --border:#3b3b3b; --border-strong:#666666; --divider:#3b3b3b;
+  --fg-1:#cccccc; --fg-2:#a4a4a4; --fg-3:#a0a0a0;
+  --accent:#4daafc; --accent-2:#81c3ff; --on-accent:#101d2b;
+  --sel-bg:#264f78; --sel-fg:#e6f2ff;
+  --w-hover:#2a2d2e; --w-shadow:0 16px 40px #0008;
+}
+:is([data-theme="classic-light"],[data-theme="vscode-light"]) {
+  --st-ok:#237b42; --st-bad:#b42318; --st-warn:#855500;
+  --ic-folder:#a87308; --ic-drive:#56738f; --ic-desktop:#2869aa; --ic-download:#28794f;
+  --ic-doc:#3a74b8; --ic-photo:#9957a7; --ic-music:#a95829; --ic-video:#a95829;
+  --ic-xlsx:#237b42; --ic-exe:#59636e; --ic-svg:#8050ad; --ic-txt:#59636e; --ic-json:#855500;
+}

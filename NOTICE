@@ -1,0 +1,29 @@
+tiles explorer
+Copyright 2026 Itneun Lab
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This project was developed with Claude (Anthropic) and Codex (OpenAI) as AI coding assistants.
+이 프로젝트는 AI 코딩 도우미 Claude(Anthropic)와 Codex(OpenAI)로 개발했습니다.
+
+Third-party software / 제3자 소프트웨어
+
+The application and its installer contain third-party software. Every component, with its version,
+licence, source address and full licence text, is listed in THIRD-PARTY-LICENSES.txt.
+앱과 설치 파일에는 제3자 소프트웨어가 들어 있습니다. 전체 목록과 버전, 라이선스, 소스 주소,
+라이선스 원문은 THIRD-PARTY-LICENSES.txt에 있습니다.
+
+Components whose licences ask for a separate mention / 따로 밝혀야 하는 구성요소
+
+- libheif and libde265, GNU Lesser General Public License v3. Used unmodified, compiled into the
+  heic2any package that decodes HEIC photos.
+  https://github.com/strukturag/libheif
+  https://github.com/strukturag/libde265
+  https://github.com/alexcorvi/heic2any
+- option-ext (Rust crate) and mtx-decompressor (inside @aiden0z/pptx-renderer), Mozilla Public
+  License 2.0. Used unmodified.
+  https://github.com/soc/option-ext
+  https://github.com/ChristopherVR/mtx-decompressor
+- The installer is built with NSIS and a modified copy of the Tauri installer template
+  (Apache-2.0 OR MIT), and includes the Microsoft Edge WebView2 Runtime installer, which is
+  distributed under the Microsoft Software License Terms.

@@ -1,0 +1,156 @@
+@import "./inkgreen-theme.css";
+
+/* 3D Model Viewer — three.js canvas fills the body area.
+   Chrome: titlebar + toolbar on top, canvas below. */
+
+.mv-root {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: var(--w-content);
+  color: var(--w-text1);
+  font-family: var(--w-font);
+  font-size: 13px;
+  overflow: hidden;
+}
+
+/* ---- Titlebar ---- */
+.mv-titlebar {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  gap: 8px;
+  font-size: 12px;
+  background: var(--w-bg);
+  border-bottom: 1px solid var(--w-border);
+  flex-shrink: 0;
+}
+
+.mv-titlebar-label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mv-titlebar-stats {
+  font-size: 11px;
+  color: var(--w-text3);
+  flex-shrink: 0;
+}
+
+/* ---- Toolbar ---- */
+.mv-toolbar {
+  height: 32px;
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  gap: 4px;
+  background: var(--w-toolbar);
+  border-bottom: 1px solid var(--w-border);
+  flex-shrink: 0;
+}
+
+.mv-btn {
+  height: 24px;
+  min-width: 28px;
+  padding: 0 6px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--w-radius, 6px);
+  color: var(--w-text2);
+  font-size: 14px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 120ms, color 120ms;
+}
+
+.mv-btn:hover {
+  background: var(--w-hover);
+  color: var(--w-text1);
+  border-color: var(--w-border);
+}
+
+.mv-btn-active {
+  background: var(--w-sel-bg);
+  color: var(--w-accent);
+  border-color: var(--w-accent);
+}
+
+.mv-toolbar-stats {
+  margin-left: 8px;
+  font-size: 11px;
+  color: var(--w-text3);
+}
+
+/* ---- Canvas wrapper ---- */
+.mv-canvas-wrap {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  background: var(--w-content);
+}
+
+/* The three.js canvas fills the wrapper entirely. */
+.mv-canvas-wrap canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* ---- Overlay (loading / error / placeholder) ---- */
+.mv-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  pointer-events: none;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.mv-overlay.mv-error {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.mv-overlay-text {
+  font-size: 13px;
+  color: var(--w-text2);
+  text-align: center;
+  padding: 0 24px;
+}
+
+.mv-placeholder {
+  color: var(--w-text3);
+}
+
+.mv-error-icon {
+  font-size: 28px;
+  color: var(--w-danger, #dc2626);
+}
+
+/* ---- Loading spinner ---- */
+@keyframes mv-spin {
+  to { transform: rotate(360deg); }
+}
+
+.mv-spinner {
+  display: inline-block;
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--w-border);
+  border-top-color: var(--w-accent);
+  border-radius: 50%;
+  animation: mv-spin 0.8s linear infinite;
+}
+
+/* ---- Viewer mode (no titlebar) ---- */
+.mv-viewer-mode .mv-titlebar {
+  display: none;
+}

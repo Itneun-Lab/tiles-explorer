@@ -1,0 +1,2232 @@
+@import "./inkgreen-theme.css";
+@import "./workspace-v2.css";
+
+.tool-pane, .tool-pane-body { display:flex; flex-direction:column; flex:1; min-width:0; min-height:0; overflow:hidden; }
+.tool-pane .view-titlebar { flex-shrink:0; }
+.document-window { display:flex; flex-direction:column; height:100%; min-height:0; background:var(--w-content); color:var(--w-text1); }
+.document-window > .view-titlebar { flex-shrink:0; }
+.document-window > .xl-root, .document-window > .sq-root { flex:1; height:auto; min-height:0; }
+.document-inline { display:flex; flex-direction:column; width:100%; height:100%; min-height:0; }
+.document-inline > .xl-root, .document-inline > .sq-root { flex:1; height:auto; min-height:0; }
+.document-detach { align-self:flex-end; flex-shrink:0; }
+.document-gate { margin:auto; padding:20px; color:var(--w-text2); text-align:center; }
+.document-gate p { margin-bottom:12px; }
+.document-gate button { padding:8px 12px; background:var(--w-toolbar); color:var(--w-text1); border:1px solid var(--w-border); border-radius:var(--w-radius); cursor:pointer; }
+
+/* Native dialog top layer keeps confirmation above panes and traps focus. */
+.app-confirm {
+  box-sizing: border-box;
+  width: 420px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 32px);
+  margin: auto;
+  padding: 22px;
+  overflow: auto;
+  border: 1px solid var(--w-border-strong);
+  border-radius: 8px;
+  background: var(--w-content);
+  color: var(--w-text1);
+  box-shadow: var(--w-shadow);
+  font-family: var(--w-font);
+  font-size: 13px;
+}
+.app-confirm::backdrop { background: rgba(0, 0, 0, .55); }
+.app-confirm h2 { margin: 0 0 12px; font-size: 15px; font-weight: 600; }
+.app-confirm p { margin: 0; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; }
+.app-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+.app-confirm-actions button {
+  min-height: 32px;
+  padding: 6px 16px;
+  border: 1px solid var(--w-border-strong);
+  border-radius: 4px;
+  background: var(--w-toolbar);
+  color: var(--w-text1);
+  font: inherit;
+  cursor: pointer;
+}
+.app-confirm-actions button:hover { background: var(--w-hover); }
+.app-confirm-actions .app-confirm-accept { background: var(--w-accent); color: var(--w-accent-text); border-color: var(--w-accent); }
+.app-confirm-actions .app-confirm-accept:hover { background: var(--accent-2); }
+.app-confirm-actions button:focus-visible { outline: 2px solid var(--w-accent); outline-offset: 2px; }
+.app-confirm-actions button:disabled { opacity: .45; cursor: default; }
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+body {
+  font-family: var(--w-font);
+  background: var(--w-bg);
+  color: var(--w-text1);
+  /* Block accidental text selection from window drags / cell drags. Opt back
+     in for elements that need real text selection (inputs, terminal). */
+  user-select: none;
+  -webkit-user-select: none;
+}
+input, textarea {
+  user-select: text;
+  -webkit-user-select: text;
+}
+/* xterm.js's terminal needs selection for copy/paste. */
+.xterm, .xterm * {
+  user-select: text;
+  -webkit-user-select: text;
+}
+/* 텍스트/코드 미리보기 — 드래그 선택·복사 허용 (전역 user-select:none 무시) */
+.view-text-wrap, .view-text-wrap * {
+  user-select: text;
+  -webkit-user-select: text;
+}
+.view-text-wrap { cursor: text; }
+/* 마크다운(.md) 미리보기·JSON 트리 뷰어 콘텐츠도 드래그 선택·복사 허용.
+   (.txt 는 위 .view-text-wrap 으로 이미 풀려 있고, .md/json 은 래핑이 없어
+   전역 user-select:none 에 막혀 있었음) */
+.mk-preview-body, .mk-preview-body *,
+.jv-root, .jv-root * {
+  user-select: text;
+  -webkit-user-select: text;
+}
+/* 문서 뷰어(워드·파워포인트·한글) 본문의 글자도 드래그 선택·복사 허용. */
+.dx-host, .dx-host *,
+.px-host, .px-host *,
+.hwp-page-svg-wrap, .hwp-page-svg-wrap * {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  /* UI 배율(zoom) — .app-shell 에만 걸고 크기를 1/배율 로 보정해 zoom 후
+     정확히 뷰포트를 채운다. documentElement 에 zoom 을 걸면 100vh/100vw 가
+     어긋나 축소 시 여백, 확대 시 잘림이 생긴다(--ui-zoom 은 JS 가 설정). */
+  zoom: var(--ui-zoom, 1);
+  width: calc(100vw / var(--ui-zoom, 1));
+  height: calc(100vh / var(--ui-zoom, 1));
+}
+
+/* Title bar */
+.titlebar {
+  height: 32px;
+  background: var(--titlebar);
+  border-bottom: 1px solid var(--divider);
+  display: flex;
+  align-items: center;
+  padding: 0 6px 0 12px;
+  gap: 8px;
+  font-size: 12px;
+  flex: 0 0 32px;
+  user-select: none;
+}
+.titlebar .app-name {
+  font-size: 12.5px;
+  color: var(--fg-2);
+  font-weight: 500;
+  letter-spacing: 0.3px;
+}
+.titlebar .spacer { flex: 1; }
+.titlebar .gear {
+  width: 26px; height: 22px;
+  display: grid; place-items: center;
+  color: var(--w-text2); border-radius: var(--r-1);
+  cursor: pointer;
+}
+.titlebar .gear:hover { background: var(--panel-3); color: var(--fg-1); }
+.titlebar .gear.active { background: var(--w-toolbar); color: var(--w-text1); }
+.titlebar .win-ctl { display: flex; gap: 2px; }
+.titlebar .win-btn {
+  width: 30px; height: 22px;
+  display: grid; place-items: center;
+  color: var(--w-text2); border-radius: var(--r-1);
+  cursor: pointer; font-size: 12px;
+}
+.titlebar .win-btn:hover { background: var(--panel-3); color: var(--fg-1); }
+.titlebar .win-btn.info { width: 26px; }
+.titlebar .win-btn.info:hover { color: var(--fg-1); }
+.titlebar .win-btn.close:hover { background: #d2453c; color: #fff; }
+
+/* Info dialog (라이브러리 정보) — full-screen overlay shown from the
+   title-bar info button. Renders grouped by tech category (npm / Rust /
+   binary / WASM). Each row links out to the project home. */
+.info-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 600;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+.info-modal {
+  background: var(--w-toolbar);
+  color: var(--w-text1);
+  border-radius: 8px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), inset 0 0 0 1px var(--w-hover);
+  width: 720px;
+  max-width: 100%;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.info-header {
+  display: flex;
+  align-items: center;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--w-hover);
+}
+.info-title { font-size: 14px; font-weight: 600; flex: 1; }
+.info-version {
+  font-size: 11px;
+  color: var(--w-text3);
+  margin-left: 8px;
+  font-weight: 400;
+}
+.info-close {
+  width: 24px; height: 24px;
+  display: grid; place-items: center;
+  background: transparent; color: var(--w-text2); border: none;
+  border-radius: 4px; cursor: pointer; font-size: 13px;
+}
+.info-close:hover { background: var(--w-hover); color: var(--w-text1); }
+.info-body {
+  padding: 14px 18px 18px;
+  overflow-y: auto;
+}
+.info-intro {
+  font-size: 12px;
+  color: var(--w-text2);
+  line-height: 1.55;
+  margin-bottom: 14px;
+}
+.info-section { margin-top: 14px; }
+.info-section:first-child { margin-top: 0; }
+.info-section-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--w-text3);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  margin: 0 0 6px;
+}
+.info-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.info-table td {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--w-hover);
+  vertical-align: top;
+}
+.info-table tr:last-child td { border-bottom: none; }
+.info-cell-name {
+  width: 30%;
+  font-family: var(--w-mono);
+  font-size: 11.5px;
+}
+.info-cell-name a {
+  color: var(--w-accent);
+  text-decoration: none;
+}
+.info-cell-name a:hover { text-decoration: underline; }
+.info-cell-purpose { width: 50%; color: var(--w-text2); }
+.info-cell-license {
+  width: 20%;
+  color: var(--w-text3);
+  font-size: 11px;
+  font-family: var(--w-mono);
+}
+
+/* Body (grid + drawer) */
+.app-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  position: relative;
+}
+.grid-area {
+  flex: 1;
+  display: grid;
+  /* Brighter-than-cell gutter so panes look recessed into a light frame.
+     Combined with the inset ring on filled cells (further down), each pane
+     reads as a discrete card. */
+  gap: 6px;
+  background: var(--w-border-strong);
+  padding: 4px;
+  min-height: 0;
+  min-width: 0;
+}
+.pane-cell {
+  background: var(--w-toolbar);
+  position: relative;
+  overflow: hidden;
+  min-height: 0;
+  min-width: 0;
+  border-radius: 4px;
+}
+/* cmd 패널: CmdShell 루트가 flex:1/min-height:0 으로 셀을 '채우는' 구조라
+   셀이 flex 컨테이너여야 한다. 블록 컨테이너면 셸이 콘텐츠 높이로 자라
+   overflow:hidden 에 잘리고, 도움말 패널 본문이 내부 overflow 를 못 만들어
+   스크롤이 죽는다(터미널은 fit 애드온 덕에 멀쩡해 보여서 눈치채기 어려움). */
+.pane-cell.pane-cmd {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Settings drawer */
+.drawer {
+  width: 260px;
+  background: var(--w-content);
+  border-left: 1px solid var(--w-border-strong);
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 260px;
+}
+.drawer-header {
+  height: 36px;
+  border-bottom: 1px solid var(--w-border);
+  display: flex; align-items: center;
+  padding: 0 12px;
+  font-size: 12px; color: var(--w-text1);
+  justify-content: space-between;
+}
+.drawer-close {
+  color: var(--w-text3);
+  cursor: pointer;
+  padding: 4px;
+}
+.drawer-close:hover { color: var(--w-text1); }
+.drawer-body { padding: 14px; overflow-y: auto; }
+.drawer-section-label {
+  font-size: 12px;
+  color: var(--w-text3);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 8px;
+}
+
+/* Split selector buttons */
+.split-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.split-btn {
+  background: var(--w-bg);
+  border: 1px solid var(--w-border-strong);
+  border-radius: 4px;
+  padding: 6px;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  cursor: pointer;
+  font-size: 10px; color: var(--w-text2);
+}
+.split-btn:hover { border-color: var(--w-text3); }
+.split-btn.active { background: var(--w-accent); border-color: var(--w-accent); color: var(--w-accent-text); }
+.mini-grid { display: grid; gap: 1px; width: 28px; height: 18px; }
+.mini-cell { background: var(--w-text3); border-radius: 1px; }
+.split-btn.active .mini-cell { background: var(--w-accent-text); }
+
+/* Phase 2 — empty chooser */
+.empty-chooser {
+  min-width: 0;
+  padding: 12px;
+  box-sizing: border-box;
+  overflow-y: auto;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  justify-content: safe center;
+  gap: 14px;
+  background: var(--w-titlebar);
+}
+.empty-chooser-label {
+  font-size: 11px;
+  color: var(--w-text3);
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+}
+.empty-chooser-pills {
+  display: flex;
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: center;
+  flex-shrink: 0;
+  gap: 12px;
+}
+.empty-pill {
+  background: var(--w-bg);
+  border: 1px solid var(--w-border-strong);
+  border-radius: 8px;
+  padding: 10px 18px;
+  color: var(--w-text1);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-width: 84px;
+}
+.empty-pill:hover {
+  border-color: var(--w-accent);
+  background: var(--w-sidebar);
+}
+.empty-pill .icon { font-size: 20px; line-height: 1; }
+.empty-pill .name { font-size: 12px; font-weight: 500; }
+
+/* CLI 백엔드 선택 드롭다운 — Cmd pill 을 확장(cmd/powershell/claude/codex/antigravity). */
+.empty-pill-cli-wrap {
+  position: relative;
+  display: flex;
+}
+.empty-pill.cli-open {
+  border-color: var(--w-accent);
+  background: var(--w-sidebar);
+}
+.empty-cli-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  min-width: 150px;
+  background: var(--w-titlebar);
+  border: 1px solid var(--w-border-strong);
+  border-radius: 8px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+}
+.empty-cli-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--w-text1);
+  font-size: 12.5px;
+  cursor: pointer;
+  text-align: left;
+  white-space: nowrap;
+}
+.empty-cli-item:hover { background: var(--w-sidebar); }
+.empty-cli-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.empty-cli-label { line-height: 1; }
+
+/* ── 미리보기 캐시 현황(설정) ── */
+.cache-policy { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.cache-policy-field { display: flex; flex: 1 1 140px; flex-direction: column; gap: 6px; font-size: 12px; color: var(--w-text2); }
+.cache-policy-field select { width: 100%; min-height: 32px; padding: 5px 8px; border: 1px solid var(--w-border-strong); border-radius: 5px; background: var(--w-bg); color: var(--w-text1); font: inherit; }
+.cache-policy-field select:focus-visible { outline: 2px solid var(--w-accent); outline-offset: 2px; }
+.cache-policy-field select:disabled { opacity: .5; }
+.cache-policy > button { min-height: 32px; }
+.cache-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.cache-usage {
+  font-size: 12px;
+  color: var(--w-text2);
+}
+.cache-clear-btn {
+  flex-shrink: 0;
+  background: var(--w-bg);
+  border: 1px solid var(--w-border-strong);
+  border-radius: 5px;
+  color: var(--w-text1);
+  font-size: 11px;
+  padding: 4px 10px;
+  cursor: pointer;
+  font-family: var(--w-font);
+}
+.cache-clear-btn:hover:not(:disabled) { border-color: var(--w-accent); }
+.cache-clear-btn:disabled { opacity: 0.45; cursor: default; }
+.cache-bar {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--w-border);
+  overflow: hidden;
+  margin-top: 6px;
+}
+.cache-bar-fill {
+  height: 100%;
+  background: var(--w-accent);
+  transition: width 0.2s;
+}
+
+/* ── 미설치 AI CLI 표시 + 설치 안내 모달 ── */
+.cli-item-missing { opacity: 0.55; }
+.cli-missing-tag {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--w-text3);
+  border: 1px solid var(--w-border);
+  border-radius: 3px;
+  padding: 1px 5px;
+  flex-shrink: 0;
+}
+.cli-install-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cli-install-modal {
+  width: min(460px, calc(100vw - 48px));
+  background: var(--w-titlebar);
+  border: 1px solid var(--w-border-strong);
+  border-radius: 10px;
+  padding: 18px 20px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cli-install-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--w-text1);
+  display: flex;
+  gap: 5px;
+  align-items: baseline;
+}
+.cli-install-title span { font-weight: 400; }
+.cli-install-desc {
+  font-size: 12px;
+  color: var(--w-text2);
+  margin: 0;
+  line-height: 1.5;
+}
+.cli-install-cmd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--w-bg);
+  border: 1px solid var(--w-border);
+  border-radius: 6px;
+  padding: 7px 10px;
+}
+.cli-install-cmd code {
+  flex: 1;
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 11.5px;
+  color: var(--w-text1);
+  word-break: break-all;
+  user-select: text;
+}
+.cli-install-cmd button {
+  flex-shrink: 0;
+  background: var(--w-sidebar);
+  border: 1px solid var(--w-border);
+  border-radius: 4px;
+  color: var(--w-text1);
+  font-size: 11px;
+  padding: 3px 9px;
+  cursor: pointer;
+}
+.cli-install-cmd button:hover { border-color: var(--w-accent); }
+.cli-install-url code { color: var(--w-text2); }
+.cli-install-warn {
+  font-size: 11.5px;
+  color: var(--w-bad, #f87171);
+  margin: 0;
+  line-height: 1.5;
+}
+.cli-install-ok {
+  font-size: 11.5px;
+  color: var(--w-ok, #4ade80);
+  margin: 0;
+  line-height: 1.5;
+}
+/* Step headings when Node.js has to be installed first. */
+.cli-install-step {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--w-text1);
+}
+.cli-install-step span {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--w-accent);
+  color: var(--w-accent-text, #fff);
+  font-size: 11px;
+}
+/* An npm command before Node.js is installed. */
+.cli-install-blocked { opacity: 0.5; }
+.cli-install-blocked button { cursor: default; }
+.cli-install-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+.cli-install-actions button {
+  border: 1px solid var(--w-border-strong);
+  border-radius: 6px;
+  background: var(--w-bg);
+  color: var(--w-text1);
+  font-size: 12px;
+  padding: 6px 14px;
+  cursor: pointer;
+}
+.cli-install-actions button:hover { border-color: var(--w-accent); }
+.cli-install-actions .cli-install-primary {
+  background: var(--w-accent);
+  border-color: var(--w-accent);
+  color: var(--w-accent-text, #fff);
+}
+.cli-install-actions button:disabled { opacity: 0.6; cursor: default; }
+
+.pane-corner .corner-btn {
+  width: 20px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid transparent;
+  border-radius: 3px;
+  color: var(--w-text2);
+  font-family: var(--w-mono);
+  font-size: 11px;
+  cursor: pointer;
+  padding: 0;
+}
+.pane-corner .corner-btn:hover:not(:disabled) {
+  background: rgba(59, 130, 246, 0.4);
+  color: var(--w-text1);
+}
+.pane-corner .corner-btn:disabled {
+  color: var(--w-text3);
+  cursor: not-allowed;
+}
+
+/* Phase 2 — cell picker overlay */
+.grid-host { position: relative; flex: 1; display: flex; min-height: 0; min-width: 0; }
+.cell-picker {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  z-index: 50;
+  display: grid;
+  gap: 1px;
+  cursor: pointer;
+}
+.cell-picker-header {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--w-content);
+  border: 1px solid var(--w-border-strong);
+  border-radius: 6px;
+  padding: 6px 14px;
+  font-size: 12px;
+  color: var(--w-text1);
+  z-index: 60;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.cell-picker .cp-close {
+  color: var(--w-text3);
+  cursor: pointer;
+  font-size: 14px;
+  margin-left: 4px;
+}
+.cell-picker .cp-close:hover { color: var(--w-text1); }
+.cell-picker-grid {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  gap: 1px;
+}
+.cell-picker-grid .picker-cell {
+  background: var(--w-toolbar);
+  border: 2px dashed var(--w-text3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+  color: var(--w-text2);
+  font-size: 12px;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+.cell-picker-grid .picker-cell:hover:not(:disabled) {
+  border-color: var(--w-accent);
+  background: rgba(59, 130, 246, 0.18);
+  color: var(--w-text1);
+}
+.cell-picker-grid .picker-cell.source,
+.cell-picker-grid .picker-cell:disabled {
+  border-color: var(--w-accent);
+  background: rgba(59, 130, 246, 0.12);
+  cursor: default;
+  opacity: 0.85;
+}
+.cell-picker-grid .pidbig {
+  font-family: var(--w-mono);
+  font-size: 18px;
+  color: var(--w-text1);
+  font-weight: bold;
+}
+.cell-picker-grid .picker-desc {
+  font-size: 11px;
+  text-align: center;
+  padding: 0 10px;
+  color: var(--w-text2);
+  line-height: 1.4;
+}
+
+.grid-edit-header {
+  height: 40px;
+  background: var(--w-content);
+  border-bottom: 1px solid var(--w-border-strong);
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  gap: 14px;
+  font-size: 12px;
+  color: var(--w-text1);
+  flex: 0 0 40px;
+}
+.grid-edit-header .hint {
+  color: var(--w-text2);
+  flex: 1;
+  font-size: 11px;
+}
+.grid-edit-header .exit-edit-btn {
+  background: var(--w-border-strong);
+  color: var(--w-text1);
+  border: none;
+  border-radius: 4px;
+  padding: 5px 12px;
+  font-size: 11px;
+  cursor: pointer;
+}
+.grid-edit-header .exit-edit-btn:hover {
+  background: var(--w-text3);
+}
+.grid-edit-grid {
+  flex: 1;
+  display: grid;
+  gap: 4px;
+  padding: 4px;
+  min-height: 0;
+  min-width: 0;
+}
+.edit-cell {
+  background: var(--w-toolbar);
+  border: 2px dashed var(--w-text3);
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--w-text2);
+  cursor: pointer;
+  transition: border-color 0.1s, background 0.1s, color 0.1s;
+}
+.edit-cell:hover {
+  border-color: var(--w-text3);
+  color: var(--w-text1);
+}
+.edit-cell.selected {
+  border-color: var(--w-accent);
+  background: rgba(59, 130, 246, 0.18);
+  color: var(--w-text1);
+  border-style: solid;
+}
+.edit-cell-info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+}
+.edit-cell-info .edit-pid {
+  font-family: var(--w-mono);
+  font-size: 16px;
+  font-weight: bold;
+  color: inherit;
+}
+.edit-cell-info .edit-type {
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  font-size: 9px;
+  color: var(--w-text3);
+}
+.edit-cell.selected .edit-cell-info .edit-type {
+  color: #93c5fd;
+}
+.edit-cell-info .edit-span {
+  font-size: 10px;
+  color: #f59e0b;
+  background: rgba(245, 158, 11, 0.15);
+  padding: 1px 5px;
+  border-radius: 3px;
+}
+.action-btn {
+  background: var(--w-content);
+  border: 1px solid var(--w-border-strong);
+  border-radius: 6px;
+  padding: 8px 16px;
+  font-size: 12px;
+  color: var(--w-text1);
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.action-btn.merge-btn {
+  background: var(--w-accent);
+  border-color: var(--w-accent);
+  color: var(--w-accent-text);
+}
+.action-btn.merge-btn:hover {
+  background: var(--w-accent);
+}
+.action-btn.unmerge-btn {
+  background: #f59e0b;
+  border-color: #f59e0b;
+  color: var(--w-content);
+}
+.action-btn.unmerge-btn:hover {
+  background: #d97706;
+}
+
+/* Settings drawer — edit grid entry */
+.edit-grid-entry {
+  width: 100%;
+  background: var(--w-bg);
+  border: 1px solid var(--w-border-strong);
+  border-radius: 4px;
+  padding: 8px 12px;
+  font-size: 12px;
+  color: var(--w-text1);
+  cursor: pointer;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.edit-grid-entry:hover {
+  border-color: var(--w-accent);
+  background: var(--w-sidebar);
+}
+.drawer-hint {
+  margin: 8px 0 0;
+  font-size: 11px;
+  color: var(--w-text3);
+  line-height: 1.5;
+}
+.drawer-hint code {
+  background: var(--w-toolbar);
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-family: var(--w-mono);
+  color: var(--w-text2);
+}
+
+/* Phase 2.6 — tab bar */
+.app-shell {
+  /* override earlier flex layout — already declared flex column above */
+}
+
+.tab-bar {
+  height: 36px;
+  flex: 0 0 36px;
+  background: var(--tabbar);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: stretch;
+  user-select: none;
+  gap: 3px;
+  padding: 4px 8px 0;
+}
+.tab-strip {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tab-strip::-webkit-scrollbar { display: none; }
+
+.tab-item {
+  height: 32px;
+  min-width: 100px;
+  max-width: 200px;
+  padding: 0 6px 0 12px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: var(--r-2) var(--r-2) 0 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--fg-3);
+  cursor: pointer;
+  position: relative;
+}
+.tab-item:hover { color: var(--fg-2); background: color-mix(in srgb, var(--panel) 55%, transparent); }
+.tab-item.active {
+  background: color-mix(in srgb, var(--panel) 84%, var(--app-bg));
+  color: var(--fg-1);
+  border-color: var(--border);
+}
+.tab-name {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tab-name-input {
+  flex: 1;
+  background: var(--w-titlebar);
+  border: 1px solid var(--w-accent);
+  border-radius: 3px;
+  color: var(--w-text1);
+  font-size: 13px;
+  padding: 1px 4px;
+  outline: none;
+  width: 100%;
+  min-width: 60px;
+}
+.tab-name-editor { display: flex; flex-direction: column; flex: 1; min-width: 0; gap: 1px; }
+.tab-name-editor .tab-name-input { box-sizing: border-box; min-width: 0; }
+.tab-name-input[aria-invalid="true"] { border-color: var(--w-danger, #dc2626); }
+.tab-name-error { color: var(--w-danger, #dc2626); font-size: 10px; line-height: 11px; white-space: nowrap; }
+.tab-close {
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+  color: var(--fg-3);
+  cursor: pointer;
+  font-size: 11px;
+  padding: 0;
+  flex-shrink: 0;
+}
+.tab-close:hover { background: var(--panel-3); color: var(--fg-1); }
+
+.tab-add {
+  width: 26px;
+  height: 26px;
+  background: transparent;
+  border: 1px dashed var(--w-border-strong);
+  border-radius: 4px;
+  color: var(--w-text2);
+  font-size: 16px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  line-height: 1;
+}
+.tab-add:hover {
+  background: var(--panel-3);
+  color: var(--fg-1);
+  border-color: var(--w-text3);
+  border-style: solid;
+}
+
+.tab-spacer {
+  flex: 1;
+  min-width: 20px;
+}
+
+.tab-recent-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding-right: 8px;
+}
+.recent-btn {
+  height: 26px;
+  padding: 0 10px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  color: var(--fg-2);
+  font-size: 12px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--w-font);
+}
+.recent-btn:hover:not(:disabled) {
+  background: var(--w-toolbar);
+  color: var(--fg-1);
+}
+.recent-btn.active {
+  background: var(--w-toolbar);
+  color: var(--fg-1);
+  border-color: var(--border-strong);
+}
+.recent-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.recent-count {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-radius: var(--r-pill);
+  min-width: 16px;
+  height: 16px;
+  font: 600 10px/16px var(--font-sans, ui-sans-serif);
+  padding: 0 4px;
+  text-align: center;
+}
+.recent-popover {
+  position: absolute;
+  top: 32px;
+  right: 0;
+  width: 240px;
+  background: var(--w-content);
+  border: 1px solid var(--w-border-strong);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  z-index: 100;
+  padding: 6px;
+}
+.recent-popover-label {
+  padding: 4px 8px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--w-text3);
+}
+.recent-empty {
+  padding: 14px 8px;
+  font-size: 12px;
+  color: var(--w-text3);
+  text-align: center;
+}
+.recent-item {
+  width: 100%;
+  background: transparent;
+  border: none;
+  text-align: left;
+  padding: 7px 10px;
+  border-radius: 4px;
+  color: var(--w-text1);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+}
+.recent-item:hover { background: var(--w-toolbar); }
+.recent-item-name { color: inherit; font-weight: 500; }
+.recent-item-meta {
+  font-size: 10px;
+  color: var(--w-text3);
+}
+
+/* Tab content wrapper — fills body area, flex column */
+.tab-content {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+}
+
+/* Phase 2.7 — PreSplitChooser (full-area; shown when a tab hasn't picked a split yet) */
+.pre-split-chooser {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  background: var(--w-toolbar);
+  padding: 32px;
+}
+.pre-split-title {
+  font-size: 18px;
+  color: var(--w-text1);
+  font-weight: 500;
+}
+.pre-split-sub {
+  font-size: 12px;
+  color: var(--w-text3);
+}
+.pre-split-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  max-width: 600px;
+  width: 100%;
+  margin-top: 12px;
+}
+.pre-split-card {
+  background: var(--w-bg);
+  border: 1px solid var(--w-border-strong);
+  border-radius: 8px;
+  padding: 18px 14px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  color: var(--w-text2);
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+.pre-split-card:hover {
+  border-color: var(--w-accent);
+  background: var(--w-sidebar);
+  color: var(--w-text1);
+}
+.pre-split-mini {
+  display: grid;
+  gap: 2px;
+  width: 64px;
+  height: 48px;
+}
+.pre-split-mini-cell {
+  background: currentColor;
+  border-radius: 2px;
+  opacity: 0.6;
+}
+.pre-split-card:hover .pre-split-mini-cell { opacity: 1; }
+.pre-split-label {
+  font-size: 12px;
+  font-family: var(--w-mono);
+  color: inherit;
+}
+
+/* Mini split picker — reused in EmptyChooser and GridEditOverlay */
+.empty-chooser-divider {
+  width: 60px;
+  border-top: 1px solid var(--w-border);
+  margin-top: 4px;
+}
+.empty-split-picker {
+  display: flex;
+  gap: 4px;
+}
+.mini-split-btn {
+  width: 32px;
+  height: 26px;
+  background: var(--w-bg);
+  border: 1px solid var(--w-border-strong);
+  border-radius: 4px;
+  padding: 4px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.mini-split-btn:hover { border-color: var(--w-text3); }
+.mini-split-btn.active {
+  background: var(--w-accent);
+  border-color: var(--w-accent);
+}
+.mini-split-grid {
+  display: grid;
+  gap: 1px;
+  width: 100%;
+  height: 100%;
+}
+.mini-split-cell {
+  background: var(--w-text3);
+  border-radius: 1px;
+}
+.mini-split-btn.active .mini-split-cell { background: var(--w-accent-text); }
+
+/* Grid edit overlay — split picker integration */
+.edit-split-picker {
+  display: flex;
+  gap: 4px;
+  margin-left: 6px;
+}
+
+/* Phase 2.7+ — tab context menu */
+.tab-context-menu {
+  position: fixed;
+  z-index: 200;
+  background: var(--w-content);
+  border: 1px solid var(--w-border-strong);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  padding: 4px;
+  min-width: 140px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.tab-ctx-item {
+  background: transparent;
+  border: none;
+  text-align: left;
+  padding: 6px 10px;
+  border-radius: 4px;
+  color: var(--w-text1);
+  font-size: 12px;
+  cursor: pointer;
+}
+.tab-ctx-item:hover:not(:disabled) {
+  background: var(--w-toolbar);
+}
+.tab-ctx-item:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Phase 2.8 — inline merge / unmerge */
+
+/* Selection highlight: blue outline + translucent fill overlay (the original
+   style). Chrome (.fe-toolbar / .cm-quickbar / etc.) sits at z-index 6 so its
+   buttons stay above the fill; the fill is visible across the body. */
+.pane-cell.drag-target {
+  outline: 2px solid var(--w-accent);
+  outline-offset: -2px;
+}
+.pane-cell.drag-target::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(59, 130, 246, 0.18);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.merged-badge:hover { background: #f59e0b; }
+.merged-badge .badge-hint {
+  font-size: 9px;
+  font-weight: normal;
+  opacity: 0.8;
+}
+
+/* Merged cell — subtle inner ring so the user can see at a glance that this
+   cell is a merge (no badge, no chrome). Right-click anywhere on the cell to
+   unmerge (handled in Grid via onContextMenuCapture). */
+/* Merged-empty cell shows the ⊞ hint. Once content lands (folder/cmd) the
+   indicator and ring are dropped — the content itself defines the boundary. */
+.pane-cell.merged.pane-empty {
+  box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.45);
+}
+.pane-cell.merged.pane-empty::before {
+  content: "⊞";
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  font-size: 11px;
+  color: rgba(245, 158, 11, 0.7);
+  font-family: var(--w-mono);
+  z-index: 1;
+  pointer-events: none;
+  text-shadow: 0 0 4px rgba(0, 0, 0, 0.6);
+}
+
+/* Filled cells get a visible inset ring + drop shadow so they read as
+   discrete, raised panes against the grid gutter. Outline lives inside the
+   border-radius so corners stay crisp. */
+.pane-cell.pane-folder,
+.pane-cell.pane-cmd,
+.pane-cell.pane-view {
+  box-shadow:
+    inset 0 0 0 1px var(--w-border-strong),
+    0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+/* Phase 2.9 — selection fab as a context-menu-style popover at the cursor */
+.selection-fab {
+  position: fixed;
+  z-index: 200;
+  /* Offset slightly so the popover doesn't sit under the cursor itself. */
+  transform: translate(6px, 6px);
+  background: var(--w-content);
+  border: 1px solid var(--w-border-strong);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 160px;
+}
+.fab-btn {
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  padding: 7px 12px;
+  font-size: 12px;
+  color: var(--w-text1);
+  cursor: pointer;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--w-font);
+  width: 100%;
+}
+.fab-btn:hover { background: var(--w-toolbar); }
+.fab-merge { color: #93c5fd; }
+.fab-merge:hover { background: rgba(59, 130, 246, 0.15); color: var(--w-text1); }
+.fab-unmerge { color: #fbbf24; }
+.fab-unmerge:hover { background: rgba(245, 158, 11, 0.15); color: var(--w-text1); }
+
+/* Pane action submenu (⋮ → 닫기 / future items) */
+.pane-action-menu {
+  z-index: 200;
+  background: var(--w-content);
+  border: 1px solid var(--w-border-strong);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  padding: 4px;
+  min-width: 140px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.pane-menu-item {
+  background: transparent;
+  border: none;
+  text-align: left;
+  padding: 7px 12px;
+  border-radius: 4px;
+  color: var(--w-text1);
+  font-size: 12px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--w-font);
+}
+.pane-menu-item:hover {
+  background: var(--w-toolbar);
+}
+
+/* Shared settings controls. */
+.settings-header {
+  height: 36px;
+  border-bottom: 1px solid var(--w-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  font-size: 13px;
+  color: var(--w-text1);
+}
+.settings-close {
+  background: transparent;
+  border: none;
+  color: var(--w-text3);
+  cursor: pointer;
+  font-size: 12px;
+  padding: 4px;
+}
+.settings-close:hover { color: var(--w-text1); }
+.settings-body { padding: 16px; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.settings-section-gap { margin-top: 22px; }
+
+/* UI font picker */
+.font-search {
+  width: 100%;
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 8px;
+  margin-bottom: 8px;
+  background: var(--w-field);
+  border: 1px solid var(--w-border-strong);
+  border-radius: var(--r-1);
+  color: var(--w-text1);
+  font-size: 12px;
+  font-family: var(--w-font);
+  outline: none;
+}
+
+/* UI 크기(배율) 선택 */
+.scale-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+.scale-btn {
+  flex: 1;
+  min-width: 44px;
+  padding: 6px 4px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--r-2);
+  color: var(--fg-2);
+  font-size: 12px;
+  font-family: var(--w-font);
+  cursor: pointer;
+  transition: border-color var(--t-fast);
+}
+.scale-btn:hover { border-color: var(--border-strong); color: var(--fg-1); }
+.scale-btn.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+  color: var(--fg-1);
+}
+
+/* 직접 입력(%) — 인라인. 입력하면 즉시 화면에 미리보기 반영(저장은 플로팅 바). */
+.scale-custom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.scale-custom-label { font-size: 12px; color: var(--fg-3); }
+.scale-custom-input {
+  width: 64px;
+  height: 28px;
+  padding: 0 8px;
+  background: var(--w-field);
+  border: 1px solid var(--w-border-strong);
+  border-radius: var(--r-1);
+  color: var(--fg-1);
+  font-size: 12px;
+  font-family: var(--w-font);
+  outline: none;
+  text-align: right;
+}
+.scale-custom-input:focus { border-color: var(--accent); }
+.scale-custom-unit { font-size: 12px; color: var(--fg-2); margin-left: -4px; }
+
+/* 네이티브 숫자 스피너(흰 화살표) 제거 — 어떤 number 입력에도 적용 */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+
+/* 배율 변경 확인 플로팅 바 — document.body 로 portal 되어 .app-shell 의 zoom
+   영향을 받지 않는다(배율을 아주 작게/크게 바꿔도 항상 또렷하고 누를 수 있음).
+   data-theme 로 현재 테마 토큰을 받는다. */
+.scale-revert-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 100000;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px 10px 16px;
+  background: var(--panel, #26262a);
+  border: 1px solid var(--border-strong, #44444c);
+  border-radius: 999px;
+  box-shadow: var(--w-shadow, 0 12px 32px rgba(0,0,0,.5));
+  color: var(--fg-1, #e9e9ec);
+  font-family: var(--w-font);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.scale-revert-msg { color: var(--fg-2); }
+.scale-revert-msg b { color: var(--fg-1); font-weight: 600; }
+.scale-revert-undo,
+.scale-revert-keep {
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-family: var(--w-font);
+  cursor: pointer;
+  border: 1px solid var(--border-strong);
+}
+.scale-revert-undo {
+  background: var(--panel-2);
+  color: var(--fg-1);
+}
+.scale-revert-undo:hover { background: var(--panel-3); border-color: var(--w-text3); }
+.scale-revert-keep {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+.scale-revert-keep:hover { background: var(--accent-2); border-color: var(--accent-2); }
+
+/* 환경설정 토글(스위치형 버튼) */
+.pref-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px 10px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--r-2);
+  color: var(--fg-1);
+  font-size: 12px;
+  font-family: var(--w-font);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--t-fast);
+}
+.pref-toggle:hover { border-color: var(--border-strong); }
+.pref-switch {
+  flex-shrink: 0;
+  width: 30px;
+  height: 17px;
+  border-radius: 9px;
+  background: var(--border-strong);
+  position: relative;
+  transition: background var(--t-fast);
+}
+.pref-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #fff;
+  transition: left var(--t-fast);
+}
+.pref-switch.on { background: var(--accent); }
+.pref-switch.on::after { left: 15px; }
+.settings-section-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--w-text2);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 10px;
+}
+/* 긴 테마 이름도 읽을 수 있도록 2열로 배치. */
+.theme-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.theme-card {
+  border: 1px solid var(--border);
+  border-radius: var(--r-2);
+  padding: 10px 4px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  background: var(--panel);
+  transition: border-color var(--t-fast);
+  color: var(--fg-1);
+  font-size: 12px;
+  font-family: var(--w-font);
+  min-width: 0;
+}
+.theme-card:hover { border-color: var(--border-strong); }
+.theme-card.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.theme-card .theme-swatch {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--border-strong);
+  flex-shrink: 0;
+}
+/* 스와치 — 좌상단은 베이스 톤, 우하단 조각은 액센트 미리보기 */
+.theme-swatch-sumuk { background: linear-gradient(135deg, #141416 62%, #c75b50 62%); }
+.theme-swatch-ink { background: linear-gradient(135deg, #1d2127 62%, #78a7ff 62%); }
+.theme-swatch-light { background: linear-gradient(135deg, #f2f5f2 62%, #3e8e70 62%); }
+.theme-swatch-githublight { background: linear-gradient(135deg, #f9fafb 62%, #0969da 62%); }
+.theme-swatch-classic-light { background: linear-gradient(135deg, #ffffff 62%, #0067c0 62%); }
+.theme-swatch-classic-dark { background: linear-gradient(135deg, #202020 62%, #79b8ff 62%); }
+.theme-swatch-vscode-light { background: linear-gradient(135deg, #ffffff 62%, #005fb8 62%); }
+.theme-swatch-vscode-dark { background: linear-gradient(135deg, #1f1f1f 62%, #4daafc 62%); }
+.settings-hint {
+  margin: 12px 0 0;
+  font-size: 12px;
+  color: var(--w-text2);
+  line-height: 1.5;
+}
+
+/* Folder pane host actions (terminal panel, external shell) at the right end of the explorer's address row */
+.folder-address-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* Run-shell dropdown menu */
+.run-shell-menu {
+  z-index: 200;
+  background: var(--w-content);
+  border: 1px solid var(--w-border-strong);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  padding: 4px;
+  min-width: 180px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+/* Phase 3 — View pane (drag-drop file viewer) */
+.view-pane {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--w-titlebar);
+}
+/* Drop-target rim is drawn as a pseudo-element with a very high z-index so
+   it sits ABOVE any child viewer chrome (sticky table headers, the embedded
+   title bar, etc.). The earlier `outline` approach got clipped wherever a
+   child painted a solid background up to the pane edge. */
+.view-pane.drop-target::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--w-accent);
+  pointer-events: none;
+  z-index: 1000;
+}
+.view-pane.drop-target::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(59, 130, 246, 0.18);
+  pointer-events: none;
+  z-index: 999;
+}
+
+.view-actions {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  gap: 4px;
+  z-index: 10;
+}
+
+.view-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--w-text3);
+  text-align: center;
+  padding: 20px;
+}
+.view-empty-title { font-size: 22px; color: var(--w-text2); }
+.view-empty-hint  { font-size: 13px; color: var(--w-text2); }
+.view-empty-sub   { font-size: 11px; color: var(--w-text3); }
+
+.view-titlebar {
+  flex: 0 0 28px;
+  height: 28px;
+  background: var(--w-content);
+  border-bottom: 1px solid var(--w-border);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  font-size: 12px;
+  color: var(--w-text2);
+  z-index: 2;
+}
+.view-filename {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--w-mono);
+}
+.view-kind {
+  font-size: 11px;
+  color: var(--w-text3);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 1px 6px;
+  border: 1px solid var(--w-border-strong);
+  border-radius: 3px;
+}
+
+.view-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+.view-body > * { flex: 1; min-height: 0; }
+
+.view-text-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.view-text-error {
+  background: rgba(245, 158, 11, 0.15);
+  color: #fbbf24;
+  padding: 6px 12px;
+  font-size: 11px;
+}
+.view-text-loading {
+  padding: 18px;
+  color: var(--w-text3);
+  font-size: 12px;
+}
+.view-text-pre {
+  flex: 1;
+  margin: 0;
+  padding: 12px 16px;
+  font-family: var(--w-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--w-text1);
+  overflow: auto;
+  white-space: pre;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.view-unknown {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--w-text2);
+  font-size: 13px;
+  padding: 20px;
+  text-align: center;
+}
+.view-unknown-meta {
+  font-family: var(--w-mono);
+  font-size: 11px;
+  color: var(--w-text3);
+}
+/* Dedicated text button for the unknown-format view — `.fe-tb-btn` from
+   the lib is 28×28 fixed and would shred Korean labels into per-char
+   columns. Width-auto + nowrap keeps the label on one line. */
+.view-unknown-btn {
+  background: var(--w-border);
+  color: var(--w-text1);
+  border: 1px solid var(--w-border-strong);
+  border-radius: 5px;
+  padding: 8px 16px;
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.1s, border-color 0.1s;
+}
+.view-unknown-btn:hover {
+  background: var(--w-border-strong);
+  border-color: var(--w-border-strong);
+}
+
+/* ---- Hex Viewer ---- */
+
+/* Allow text selection in the hex dump area (overrides global user-select:none). */
+.hex-viewer, .hex-viewer * {
+  user-select: text;
+  -webkit-user-select: text;
+}
+/* But don't inherit selection-cursor into the strip / header. */
+.hex-status-strip, .hex-status-strip * {
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+
+.hex-viewer {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--w-titlebar);
+  font-family: var(--w-mono);
+  font-size: 12px;
+  line-height: 1;
+}
+
+.hex-status-strip {
+  flex: 0 0 32px;
+  height: 32px;
+  background: var(--w-content);
+  border-bottom: 1px solid var(--w-border);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  font-size: 11px;
+}
+.hex-size {
+  font-family: var(--w-mono);
+  color: var(--w-text2);
+}
+.hex-truncated-notice {
+  font-size: 10px;
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.15);
+  border-radius: 3px;
+  padding: 2px 7px;
+}
+.hex-strip-spacer { flex: 1; }
+/* Inherit .view-unknown-btn shape but smaller inside the strip. */
+.hex-open-btn {
+  padding: 4px 12px !important;
+  font-size: 11px !important;
+}
+
+.hex-col-header {
+  flex: 0 0 20px;
+  height: 20px;
+  background: var(--w-toolbar);
+  border-bottom: 1px solid var(--w-border);
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  gap: 0;
+  font-size: 10.5px;
+  color: var(--w-text3);
+  white-space: pre;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.hex-col-offset { min-width: 8ch; margin-right: 2ch; }
+.hex-col-hex    { min-width: 49ch; margin-right: 2ch; }
+.hex-col-ascii  { color: var(--w-text3); }
+
+.hex-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--w-border-strong) transparent;
+  cursor: text;
+}
+.hex-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+.hex-scroll::-webkit-scrollbar-track { background: transparent; }
+.hex-scroll::-webkit-scrollbar-thumb { background: var(--w-border-strong); border-radius: 4px; }
+
+.hex-row {
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  white-space: pre;
+}
+.hex-row-alt {
+  background: rgba(255, 255, 255, 0.025);
+}
+.hex-offset {
+  color: var(--w-text3);
+  min-width: 8ch;
+}
+.hex-sep {
+  color: var(--w-border-strong);
+}
+.hex-hex {
+  color: var(--w-text1);
+  min-width: 49ch;
+}
+.hex-ascii {
+  color: var(--w-text2);
+}
+
+.hex-loading {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--w-text3);
+  font-size: 12px;
+  font-family: var(--w-font);
+}
+.hex-error {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fbbf24;
+  font-size: 12px;
+  font-family: var(--w-font);
+  padding: 20px;
+  text-align: center;
+}
+
+/* ---- end Hex Viewer ---- */
+
+/* Host action slot inside cmd-lib's quickbar (the ⋮ pane menu lives here) */
+.cm-qb-host-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 4px;
+}
+.cmd-host-action-dots {
+  min-width: 28px;
+  padding: 0 8px;
+}
+
+/* Lift pane chrome above the drag-target overlay (which sits at z-index 4)
+   so buttons remain crisp and clickable while a cell is selected. The
+   `.empty-chooser` is deliberately NOT in this list — it has an opaque
+   background that would otherwise hide the selection fill across the whole
+   empty cell. The chooser pills use pointer-events naturally and the fill's
+   `pointer-events: none` lets clicks fall through. */
+.fe-address-bar,
+.fe-toolbar,
+.cm-quickbar,
+.view-titlebar {
+  position: relative;
+  z-index: 6;
+}
+/* 주소창은 크롬 형제들보다 한 단계 위 — z-index 를 주는 순간 주소창이 스태킹
+   컨텍스트가 되어 내부 팝오버(최근 경로 z:100, 세그먼트 미리보기)가 그 안에
+   갇히고, 같은 z(6)의 뒤 형제 .fe-toolbar 가 DOM 순서로 이겨 팝오버 상단을
+   덮는다. 주소창만 7로 올려 팝오버가 툴바 위에 그려지게 한다. */
+.fe-address-bar { z-index: 7; }
+
+/* ── 명령어 도움말: 앱 레벨 단일 팝업 + 도킹 패널 ───────────────────── */
+/* 타이틀바 도움말 버튼 활성 표시 */
+.win-btn.help.active,
+.win-btn.title-settings-btn.active {
+  background: var(--w-sel-bg);
+  color: var(--w-accent);
+}
+
+/* 우측 상단에서 내려오는 플로팅 팝업(단일 인스턴스). 그리드 위에 떠서 표시. */
+.help-popup {
+  position: fixed;
+  top: 70px;
+  right: 12px;
+  width: 460px;
+  max-width: calc(100vw - 24px);
+  height: min(72vh, 720px);
+  z-index: 1500;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  box-shadow: var(--w-shadow);
+  overflow: hidden;
+}
+.help-popup-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  flex-shrink: 0;
+  padding: 0 6px 0 12px;
+  background: var(--tabbar);
+  border-bottom: 1px solid var(--border);
+}
+.help-popup-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-1);
+}
+.help-popup-hint {
+  flex: 1;
+  font-size: 10px;
+  color: var(--fg-3);
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.help-popup-close {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  background: transparent;
+  border: none;
+  color: var(--fg-2);
+  cursor: pointer;
+  font-size: 18px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.help-popup-close:hover { background: var(--w-hover); color: var(--fg-1); }
+.help-popup-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 탭 컨텍스트 메뉴 — 분할 변경 섹션 */
+.tab-ctx-sep {
+  height: 1px;
+  background: var(--w-border);
+  margin: 4px 0;
+}
+.tab-ctx-label {
+  font-size: 11px;
+  color: var(--w-text3);
+  padding: 2px 10px 4px;
+}
+.tab-ctx-splits {
+  display: flex;
+  gap: 4px;
+  padding: 0 8px 4px;
+}
+.tab-ctx-split {
+  flex: 1;
+  background: var(--w-bg);
+  border: 1px solid var(--w-border);
+  border-radius: 4px;
+  color: var(--w-text1);
+  font-size: 12px;
+  padding: 4px 0;
+  cursor: pointer;
+  font-family: var(--w-font);
+}
+.tab-ctx-split:hover { border-color: var(--w-accent); }
+
+/* Tabs share the same controls in both placements; content always takes remaining space. */
+.app-workspace { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }
+.app-body { min-width: 0; }
+.app-workspace.tabs-vertical { flex-direction: row; }
+.tab-bar-vertical { width: clamp(136px, 16vw, 200px); height: auto; flex: 0 0 clamp(136px, 16vw, 200px); flex-direction: column; padding: 8px; gap: 8px; border-bottom: 0; border-right: 1px solid var(--border); }
+.tab-bar-vertical .tab-strip { flex: 1; min-height: 0; flex-direction: column; align-items: stretch; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; }
+.tab-bar-vertical .tab-strip::-webkit-scrollbar { display: block; width: 6px; }
+.tab-bar-vertical .tab-item { flex: 0 0 34px; min-width: 0; max-width: none; border: 1px solid transparent; border-radius: var(--r-2); padding: 0 6px 0 10px; }
+.tab-bar-vertical .tab-item.active { border-color: var(--border); box-shadow: inset 3px 0 var(--w-accent); }
+.tab-bar-vertical .tab-add { flex: 0 0 28px; width: 100%; margin-top: 4px; }
+.tab-bar-vertical .tab-spacer { display: none; }
+.tab-bar-vertical .tab-recent-wrap { flex-shrink: 0; padding: 0; gap: 4px; }
+.tab-bar-vertical .recent-btn { flex: 1; min-width: 0; padding: 0 6px; font-size: 11px; gap: 4px; border-radius: var(--r-2); }
+.recent-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent-count { flex-shrink: 0; }
+/* Group colors mix a fixed hue toward the theme text color so they stay legible
+   on light and dark surfaces. No data-color (state saved before colors) keeps the accent. */
+.tab-group { --tab-group-color: var(--w-accent); }
+:is(.tab-group, .tab-group-swatch)[data-color="green"] { --tab-group-hue: #2f9e44; }
+:is(.tab-group, .tab-group-swatch)[data-color="blue"] { --tab-group-hue: #1c7ed6; }
+:is(.tab-group, .tab-group-swatch)[data-color="purple"] { --tab-group-hue: #7048e8; }
+:is(.tab-group, .tab-group-swatch)[data-color="pink"] { --tab-group-hue: #d6336c; }
+:is(.tab-group, .tab-group-swatch)[data-color="red"] { --tab-group-hue: #e03131; }
+:is(.tab-group, .tab-group-swatch)[data-color="orange"] { --tab-group-hue: #e8590c; }
+:is(.tab-group, .tab-group-swatch)[data-color="yellow"] { --tab-group-hue: #c99200; }
+:is(.tab-group, .tab-group-swatch)[data-color="gray"] { --tab-group-hue: #868e96; }
+.tab-group[data-color], .tab-group-swatch[data-color] { --tab-group-color: color-mix(in srgb, var(--tab-group-hue) 80%, var(--w-text1)); }
+.tab-group { display: flex; flex: 0 0 auto; align-items: center; gap: 2px; border-radius: var(--r-2); background: color-mix(in srgb, var(--tab-group-color) 6%, transparent); }
+.tab-group-header { display: flex; align-items: center; flex: 0 0 auto; height: 30px; padding: 0 3px; border-radius: var(--r-2); border: 1px solid var(--w-border); box-shadow: inset 3px 0 var(--tab-group-color); font-size: 13px; }
+.tab-group.contains-active > .tab-group-header { border-color: var(--tab-group-color); }
+.tab-group-color { flex: 0 0 20px; display: grid; place-items: center; height: 20px; border: 0; border-radius: 3px; background: transparent; color: var(--w-text3); cursor: pointer; padding: 0; }
+.tab-group-color:hover, .tab-group-color[aria-expanded="true"] { color: var(--w-text1); background: var(--w-hover); }
+.tab-group-colors { display: flex; align-items: center; gap: 3px; padding: 0 3px; }
+.tab-group-swatch { width: 16px; height: 16px; flex: 0 0 16px; border-radius: 50%; border: 1px solid var(--w-border-strong); background: var(--tab-group-color); cursor: pointer; padding: 0; }
+.tab-group-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--w-bg), 0 0 0 3px var(--w-text1); }
+.tab-group-toggle { display: flex; align-items: center; gap: 5px; min-width: 0; max-width: 170px; border: 0; padding: 3px; background: transparent; color: var(--w-text1); font: inherit; cursor: pointer; }
+.tab-group-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab-group-folder { flex: 0 0 15px; color: var(--tab-group-color); }
+.tab-group-children { display: flex; align-items: center; gap: 2px; padding-left: 12px; margin-left: 4px; border-left: 1px solid color-mix(in srgb, var(--tab-group-color) 55%, var(--w-border-strong)); }
+.tab-group-header[draggable="true"] { cursor: grab; }
+.tab-group-header[data-drop-inside="true"] { border-color: var(--w-accent); background: var(--w-hover); }
+.tab-group-count { color: var(--w-text3); font-size: 11px; font-variant-numeric: tabular-nums; }
+.tab-group-rename, .tab-group-remove { flex: 0 0 20px; border: 0; border-radius: 3px; background: transparent; color: var(--w-text3); cursor: pointer; padding: 2px; }
+.tab-group-rename:hover, .tab-group-remove:hover { color: var(--w-text1); background: var(--w-hover); }
+.tab-group-name-input, .tab-group-create input { min-width: 0; width: 120px; border: 1px solid var(--w-border); border-radius: 3px; padding: 3px 5px; background: var(--w-bg); color: var(--w-text1); font: inherit; }
+/* Like the tab name field: the accent border shows focus, not the browser's default ring. */
+.tab-group-name-input:focus { outline: none; border-color: var(--w-accent); }
+.tab-group-name-input[aria-invalid="true"] { border-color: var(--w-danger, #dc2626); }
+.tab-group-create { display: flex; gap: 4px; padding: 4px 8px; }
+.tab-group-create .tab-ctx-item { width: auto; flex: 0 0 auto; }
+.tab-drop-boundary { flex: 0 0 8px; align-self: stretch; position: relative; }
+.tab-drop-boundary[data-drop]::after { content: ''; position: absolute; inset: 2px 2px; background: var(--w-accent); border-radius: 2px; }
+.tab-drop-end { flex: 1 0 20px; min-width: 20px; }
+.tab-item[data-drop="before"] { box-shadow: inset 3px 0 var(--w-accent); }
+.tab-item[data-drop="after"] { box-shadow: inset -3px 0 var(--w-accent); }
+.tab-bar-vertical .tab-group { flex-direction: column; align-items: stretch; padding: 2px; }
+.tab-bar-vertical .tab-group-header { min-width: 0; flex-wrap: wrap; height: auto; min-height: 30px; }
+/* order: keep rename/remove on the header line; the swatch row wraps below them. */
+.tab-bar-vertical .tab-group-colors { order: 1; flex-basis: 100%; flex-wrap: wrap; padding: 3px 3px 5px 8px; }
+.tab-bar-vertical .tab-group-toggle { flex: 1; }
+.tab-bar-vertical .tab-group-children { flex-direction: column; align-items: stretch; gap: 3px; margin: 4px 0 4px 18px; padding-left: 12px; }
+.tab-bar-vertical .tab-group .tab-item { margin-left: 0; padding-left: 10px; }
+.tab-bar-vertical .tab-drop-boundary { flex: 0 0 8px; min-width: 0; min-height: 8px; }
+.tab-bar-vertical .tab-drop-end { flex: 1 0 20px; }
+/* The end gap grows to fill the strip; mark only its leading edge so dropping
+   into empty space shows an insertion line, not a block over the whole gap. */
+.tab-drop-end[data-drop]::after { inset: 2px auto 2px 2px; width: 4px; }
+.tab-bar-vertical .tab-drop-end[data-drop]::after { inset: 2px 2px auto 2px; width: auto; height: 4px; }
+.tab-group[data-drop="before"] { box-shadow: inset 3px 0 var(--w-accent); }
+.tab-group[data-drop="after"] { box-shadow: inset -3px 0 var(--w-accent); }
+.tab-bar-vertical .tab-group[data-drop="before"] { box-shadow: inset 0 3px var(--w-accent); }
+.tab-bar-vertical .tab-group[data-drop="after"] { box-shadow: inset 0 -3px var(--w-accent); }
+.tab-bar-vertical .tab-item[data-drop="before"] { box-shadow: inset 0 3px var(--w-accent); }
+.tab-bar-vertical .tab-item[data-drop="after"] { box-shadow: inset 0 -3px var(--w-accent); }
+.tab-group button:focus-visible { outline: 2px solid var(--w-accent); outline-offset: -2px; }
+.tab-context-menu { max-height: min(560px, calc(90vh / var(--ui-zoom, 1))); overflow-y: auto; }
+.tab-bar-vertical .recent-popover { top: auto; bottom: 34px; right: auto; left: 0; width: min(240px, calc(100vw / var(--ui-zoom, 1) - 24px)); }
+.tab-orientation-options { display: flex; gap: 6px; }
+.tab-orientation-options .scale-btn { flex: 1; }
+.tab-item:focus-visible, .tab-add:focus-visible, .recent-btn:focus-visible { outline: 2px solid var(--w-accent); outline-offset: -2px; }
+
+/* Keyboard scope: the focused pane's frame is its border (workspace-v2.css), the same on every pane; inside an
+   explorer the list's own thin frame still tells keyboard focus in the list from the tree. */
+.pane-cell:focus-within .view-titlebar, .pane-cell:focus-within .cmd-titlebar { background: var(--w-sel-bg); }
+.empty-pill .icon { display: grid; place-items: center; color: var(--w-accent); }
+.app-shell :is(.empty-pill, .pane-menu-item, .tab-ctx-item, .recent-btn, .split-btn) { min-height: 30px; }
+.app-shell :is(.empty-pill .name, .pane-menu-item, .tab-ctx-item, .settings-row, .fe-tb-btn) { font-size: 13px; }
+.app-shell :is(.view-kind, .view-path, .pv-statusbar, .recent-item-meta) { font-size: 12px; }
+.app-shell button:focus-visible, .app-shell summary:focus-visible { outline: 2px solid var(--w-accent); outline-offset: -2px; }
+.view-kind { text-transform: none; }
+.empty-chooser-hint { font-size: 13px; color: var(--w-text2); text-align: center; margin: 0 12px 18px; }
+.app-shell :is(.fe-status, .pv-toolbar-btn-text, .vl-speed-item, .view-unknown-btn) { font-size: 13px; }
+.app-shell :is(.pv-thumb-name, .vl-ctrl-time, .vl-statusbar, .fe-statusbar) { font-size: 12px; }
+.settings-dialog { width: min(720px, calc(100vw - 32px)); height: min(650px, calc(100dvh - 32px)); max-width: none; max-height: none; box-sizing: border-box; padding: 0; border: 1px solid var(--w-border-strong); border-radius: 10px; background: var(--w-content); color: var(--w-text1); font-family: var(--w-font); font-size: 13px; box-shadow: 0 20px 60px #0005; overflow: hidden; }
+.settings-dialog[open] { display: flex; flex-direction: column; }
+.settings-dialog::backdrop { background: #0006; }
+.settings-dialog .settings-header { height: 48px; flex-shrink: 0; padding-inline: 20px; font-size: 16px; }
+.settings-dialog .settings-close { width: 30px; height: 30px; }
+.settings-tabs { display: flex; gap: 4px; padding: 8px 20px 0; border-bottom: 1px solid var(--w-border); flex-shrink: 0; }
+.settings-tabs button { background: transparent; color: var(--w-text2); border: 0; border-bottom: 2px solid transparent; padding: 10px 16px; font: inherit; cursor: pointer; }
+.settings-tabs button[aria-selected="true"] { color: var(--w-accent); border-bottom-color: var(--w-accent); }
+.settings-dialog .settings-body { padding: 20px; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--w-text3) var(--w-content); }
+.settings-dialog .settings-body::-webkit-scrollbar { width: 8px; }
+.settings-dialog .settings-body::-webkit-scrollbar-thumb { background: var(--w-text3); border: 2px solid var(--w-content); border-radius: 6px; }
+.settings-dialog .theme-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.settings-dialog .settings-section-label { font-size: 13px; }
+.settings-footer { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--w-border); flex-shrink: 0; }
+.settings-footer span { margin-right: auto; color: var(--w-text2); font-size: 12px; }
+.settings-footer button { padding: 6px 12px; border: 1px solid var(--w-border); border-radius: 4px; background: var(--w-toolbar); color: var(--w-text1); font: inherit; cursor: pointer; }
+.settings-dialog button:focus-visible, .settings-dialog input:focus-visible { outline: 2px solid var(--w-accent); outline-offset: -2px; }
+.settings-dialog section:focus { outline: none; }
+/* 설정 마법사 — 오른쪽 아래 작은 모달. 뒤의 앱이 예시라 배경을 가리지 않는다. body로 portal되어 UI 배율과 무관. */
+.setup-wizard { position: fixed; inset: auto 16px 16px auto; margin: 0; width: min(360px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px); box-sizing: border-box; padding: 0; border: 1px solid var(--w-border-strong); border-radius: 10px; background: var(--w-content); color: var(--w-text1); font-family: var(--w-font); font-size: 13px; word-break: keep-all; box-shadow: 0 16px 48px #0006; overflow: hidden; }
+.setup-wizard[open] { display: flex; flex-direction: column; }
+.setup-wizard::backdrop { background: transparent; }
+.setup-wizard-header { display: flex; align-items: center; gap: 10px; padding: 12px 10px 10px 16px; border-bottom: 1px solid var(--w-border); }
+.setup-wizard-header #setup-wizard-title { flex: 1; font-size: 15px; font-weight: 600; }
+.setup-wizard-progress { display: flex; align-items: center; gap: 4px; color: var(--w-text2); font-size: 12px; }
+.setup-wizard-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--w-border-strong); }
+.setup-wizard-dot.on { background: var(--w-accent); }
+.setup-wizard-progress > span:last-child { margin-left: 4px; }
+.setup-wizard .settings-close { width: 26px; height: 26px; }
+.setup-wizard-body { padding: 14px 16px; overflow-y: auto; min-height: 0; }
+.setup-wizard-lead { margin: 0 0 4px; color: var(--w-text2); font-size: 12px; }
+.setup-wizard .theme-cards { margin-top: 6px; }
+.setup-wizard-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.setup-wizard-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 9px 10px; border: 1px solid var(--w-border); border-radius: 6px; background: var(--w-toolbar); color: var(--w-text1); font: inherit; text-align: left; cursor: pointer; }
+.setup-wizard-choice small { color: var(--w-text2); font-size: 11.5px; line-height: 1.35; }
+.setup-wizard-choice:hover { border-color: var(--w-border-strong); }
+.setup-wizard-choice.active { border-color: var(--w-accent); box-shadow: 0 0 0 1px var(--w-accent); }
+.setup-wizard-toggle-text { display: flex; flex-direction: column; gap: 2px; }
+.setup-wizard-toggle-text small { color: var(--w-text2); font-size: 11.5px; }
+.setup-wizard-footer { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--w-border); flex-shrink: 0; }
+.setup-wizard-footer button { padding: 6px 12px; border: 1px solid var(--w-border); border-radius: 4px; background: var(--w-toolbar); color: var(--w-text1); font: inherit; cursor: pointer; }
+.setup-wizard-footer button:disabled { opacity: .45; cursor: default; }
+.setup-wizard-footer .setup-wizard-skip { margin-right: auto; background: transparent; border-color: transparent; color: var(--w-text2); }
+.setup-wizard-footer .setup-wizard-primary { border-color: var(--w-accent); background: var(--w-accent); color: var(--w-accent-text); font-weight: 600; }
+.setup-wizard button:focus-visible { outline: 2px solid var(--w-accent); outline-offset: -2px; }
+.settings-dialog .setup-wizard-launch { flex: none; padding-inline: 14px; }
+@media (max-width: 480px) { .settings-tabs { padding-inline: 8px; } .settings-tabs button { flex: 1; padding-inline: 6px; } .settings-dialog .settings-body { padding: 12px; } .settings-footer { padding: 8px 12px; } }
+.settings-search { display:flex; gap:4px; padding:10px 20px; border-bottom:1px solid var(--w-border); flex-shrink:0; }
+.settings-search input { flex:1; min-width:0; padding:7px 10px; font:inherit; border:1px solid var(--w-border); border-radius:4px; background:var(--w-field); color:var(--w-text1); }
+.settings-search button, .settings-search-results button { background:var(--w-toolbar); color:var(--w-text1); border:1px solid var(--w-border); border-radius:4px; padding:8px; font:inherit; cursor:pointer; }
+.settings-search-results { display:grid; gap:8px; }
+.settings-search-results button { display:flex; justify-content:space-between; text-align:left; }
+.settings-search-results small { color:var(--w-text2); }
+.settings-checks { display:flex; gap:12px; flex-wrap:wrap; }
+.settings-checks label { display:flex; align-items:center; gap:6px; }
+.preview-linkbar { display:flex; align-items:center; flex-shrink:0; gap:6px; padding:4px 8px; background:var(--w-toolbar); border-bottom:1px solid var(--w-border); font-size:12px; }
+.preview-linkbar span { flex:1; }
+.preview-linkbar button { padding:3px 7px; color:var(--w-text1); background:var(--w-content); border:1px solid var(--w-border); border-radius:4px; cursor:pointer; }
+.command-palette, .operations-dialog { width:min(620px,calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:0; border:1px solid var(--w-border-strong); border-radius:8px; background:var(--w-content); color:var(--w-text1); font-family:var(--w-font); font-size:13px; box-sizing:border-box; overflow:hidden; box-shadow:0 12px 50px #0005; }
+.command-palette::backdrop, .operations-dialog::backdrop { background:#0006; }
+.command-palette { position:fixed; inset:clamp(16px,12vh,100px) auto auto 50%; margin:0; transform:translateX(-50%); max-height:calc(100dvh - clamp(16px,12vh,100px) - 16px); }
+.command-palette[open], .operations-dialog[open] { display:flex; flex-direction:column; }
+.command-search { display:flex; gap:8px; padding:12px; border-bottom:1px solid var(--w-border); }
+.command-search input { flex:1; min-width:0; padding:8px; border:1px solid var(--w-border); border-radius:4px; color:var(--w-text1); background:var(--w-field); font:inherit; }
+.command-search button { border:0; background:transparent; color:inherit; cursor:pointer; }
+.command-results { position:relative; overflow:auto; max-height:420px; min-height:0; padding:8px; }
+.command-results button { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; border:0; border-radius:4px; padding:10px; background:transparent; color:inherit; text-align:left; cursor:pointer; font:inherit; }
+.command-results button[aria-selected="true"] { background:var(--w-sel-bg); color:var(--w-sel-text); }
+.command-results kbd { color:var(--w-text2); font-size:12px; }
+/* Title-bar buttons are 32px grid cells; this one holds a word and a count on one line. */
+.app-shell .titlebar .win-btn.app-operations-btn, .titlebar .win-btn.app-operations-btn { display:inline-flex; align-items:center; justify-content:center; width:auto; min-width:48px; padding:0 8px; gap:4px; font-size:12px; white-space:nowrap; }
+.app-operations-btn b { color:var(--w-accent); }
+.operation-items { overflow:auto; padding:12px; min-height:0; }
+.operation-item { display:flex; flex-direction:column; gap:6px; padding:12px; margin-bottom:8px; border:1px solid var(--w-border); border-radius:6px; }
+.operation-item span { overflow-wrap:anywhere; font-size:12px; }
+.operation-item progress { width:100%; accent-color:var(--w-accent); }
+.operation-item button { align-self:flex-end; padding:5px 10px; border:1px solid var(--w-border); border-radius:4px; background:var(--w-toolbar); color:inherit; cursor:pointer; }
+.operation-error { color:var(--w-danger); overflow-wrap:anywhere; }
+.operations-dialog button:focus-visible, .command-palette button:focus-visible { outline:2px solid var(--w-accent); outline-offset:-2px; }
+.titlebar button.win-btn { border:0; padding:0; background:transparent; color:var(--w-text2); font-family:inherit; }
+.titlebar button.win-btn:hover { background:var(--w-hover); color:var(--w-text1); }
+.operations-dialog .settings-header button { border:0; padding:4px; min-width:28px; background:transparent; color:inherit; font:inherit; cursor:pointer; }
+.command-results, .operation-items { scrollbar-width:thin; scrollbar-color:var(--w-text3) var(--w-content); }
+
+.tab-strip { min-width: 0; }
+.tab-item { flex-shrink: 0; }
+.tab-recent-wrap { flex-shrink: 0; }
+.media-cache-panel { display: grid; gap: 10px; min-width: 0; }
+.media-cache-panel .settings-hint { margin: 0; }
+.media-cache-panel button { padding: 5px 9px; border: 1px solid var(--w-border); border-radius: 5px; background: var(--w-field); color: var(--w-text1); cursor: pointer; font: inherit; }
+.media-cache-panel button:disabled { opacity: .45; cursor: default; }
+.media-cache-warning { color: var(--w-danger, #dc2626); margin: 4px 0; }
+.thumbnail-batch { display: grid; gap: 8px; min-width: 0; }
+.thumbnail-folder-row, .thumbnail-batch-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.thumbnail-folder-row input { flex: 1; min-width: 120px; padding: 6px; border: 1px solid var(--w-border); border-radius: 5px; background: var(--w-field); color: var(--w-text1); font: inherit; }
+.thumbnail-batch-status { display: grid; gap: 6px; min-width: 0; font-size: 12px; border: 1px solid var(--w-border); padding: 10px; border-radius: 5px; }
+.thumbnail-batch-status progress { width: 100%; accent-color: var(--w-accent); }
+.thumbnail-batch-path { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.thumbnail-batch-status details { overflow-wrap: anywhere; }
+
+/* Tab bar status line (e.g. a blur discarded a duplicate name). */
+.tab-bar { position: relative; }
+.tab-bar-notice { position: absolute; z-index: 60; left: 8px; top: calc(100% + 4px); max-width: min(360px, calc(100vw / var(--ui-zoom, 1) - 24px)); padding: 6px 10px; border-radius: 5px; border: 1px solid var(--w-border-strong); background: var(--w-content); color: var(--w-text1); font-size: 12px; box-shadow: var(--w-shadow); pointer-events: none; }
+.tab-bar-vertical .tab-bar-notice { top: auto; bottom: 48px; right: 8px; max-width: none; white-space: normal; }
+.tab-group-name-editor { flex: 1; min-width: 0; }
+.tab-ctx-swatches { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 10px 6px; }
+.tab-ctx-split[aria-pressed="true"] { border-color: var(--w-accent); color: var(--w-accent); cursor: default; }
+/* Failed file drop on a viewer pane: visible, not console-only. */
+.view-drop-error { position: absolute; z-index: 5; left: 50%; top: 44px; transform: translateX(-50%); max-width: calc(100% - 24px); padding: 7px 12px; border-radius: 5px; border: 1px solid var(--w-danger, #dc2626); background: var(--w-content); color: var(--w-text1); font-size: 12px; box-shadow: var(--w-shadow); }
+/* The help popup lives inside the zoomed shell; size it in unzoomed viewport units so
+   125%+ UI scales don't push it past the window edge. */
+.help-popup { max-width: calc(100vw / var(--ui-zoom, 1) - 24px); height: min(calc(72vh / var(--ui-zoom, 1)), 720px, calc(100vh / var(--ui-zoom, 1) - 82px)); }
+
+/* Update notice under the title bar: one line that takes its own row and covers nothing. */
+.update-banner { display: flex; align-items: center; flex: 0 0 auto; gap: 12px; min-height: 30px; padding: 3px 8px 3px 12px; background: var(--w-toolbar); border-bottom: 1px solid var(--w-border); color: var(--w-text1); font-size: 12px; }
+.update-banner-text { flex: 1; min-width: 0; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
+.update-banner-error { color: var(--w-danger, #dc2626); }
+.update-banner-text > * + .update-banner-error { margin-left: 8px; }
+.update-banner-actions { display: flex; flex-shrink: 0; gap: 6px; }
+.update-banner button { min-height: 22px; padding: 2px 10px; border: 1px solid var(--w-border-strong); border-radius: 4px; background: var(--w-content); color: var(--w-text1); font: inherit; cursor: pointer; }
+.update-banner button:hover { background: var(--w-hover); }
+.update-banner .update-banner-primary { border-color: var(--w-accent); background: var(--w-accent); color: var(--w-accent-text); }
+.update-banner .update-banner-primary:hover { background: var(--accent-2); }
+
+/* 설정 › 업데이트 */
+.update-auto-check { margin-top: 12px; }
+.update-check-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.update-check-row .settings-hint { margin: 0; }
+.settings-dialog .update-check { flex: none; padding-inline: 14px; }
+.settings-dialog .update-check[aria-disabled="true"] { opacity: .45; cursor: default; }
+.update-status:empty { display: none; }

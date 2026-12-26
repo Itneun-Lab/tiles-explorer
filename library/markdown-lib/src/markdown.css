@@ -1,0 +1,402 @@
+@import "./inkgreen-theme.css";
+/* ── Variables ── */
+:root, [data-theme] {
+  --mk-bg: var(--w-bg);
+  --mk-surface: var(--w-toolbar);
+  --mk-surface-hover: var(--w-field);
+  --mk-border: var(--w-border);
+  --mk-text: var(--w-text1);
+  --mk-text-dim: var(--w-text2);
+  --mk-accent: var(--w-accent);
+  --mk-accent-hover: var(--w-accent);
+  --mk-titlebar-bg: var(--w-titlebar);
+  --mk-toolbar-bg: var(--w-toolbar);
+  --mk-editor-bg: var(--w-content);
+  --mk-preview-bg: var(--w-content);
+  --mk-statusbar-bg: var(--w-statusbar);
+  --mk-scrollbar: var(--w-border-strong);
+  --mk-scrollbar-hover: var(--w-text3);
+  --mk-divider: var(--w-border);
+  --mk-saved-indicator: #73c991;
+  --mk-unsaved-indicator: #e2c08d;
+  --mk-code-bg: var(--w-field);
+  --mk-blockquote-border: var(--w-accent);
+  --mk-table-border: var(--w-border);
+  --mk-table-header-bg: var(--w-sidebar);
+  --mk-selection: var(--w-sel-bg);
+}
+
+/* Reset only inside the editor/viewer. This sheet is loaded into the composed app the first time a
+   text or markdown file is opened; a bare `*` reset here used to zero every margin in the whole app from
+   then on (the settings <dialog> lost its `margin:auto` centering and jumped to the top-left corner).
+   :where() keeps the specificity at 0, exactly like the old `*`. Page-level rules live in App.css. */
+:where(.mk-root), :where(.mk-root) * { margin: 0; padding: 0; box-sizing: border-box; }
+
+/* File read failure banner: silently showing an empty document would look like a normal empty file. */
+.mk-load-error {
+  flex-shrink: 0;
+  padding: 8px 12px;
+  font-size: 12px;
+  background: rgba(248, 113, 113, 0.12);
+  color: #f87171;
+  border-bottom: 1px solid rgba(248, 113, 113, 0.3);
+  word-break: break-all;
+}
+
+.app-container {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: var(--mk-bg);
+  color: var(--mk-text);
+  font-family: var(--w-font);
+}
+
+/* ── TitleBar ── */
+.mk-titlebar {
+  display: flex; align-items: center;
+  height: 32px;
+  background: var(--mk-titlebar-bg);
+  border-bottom: 1px solid var(--mk-border);
+  -webkit-app-region: drag;
+  flex-shrink: 0;
+  user-select: none;
+}
+.mk-titlebar-title {
+  flex: 1; padding: 0 12px;
+  font-size: 12px; color: var(--mk-text-dim);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.mk-titlebar-controls { display: flex; -webkit-app-region: no-drag; }
+.mk-titlebar-btn {
+  width: 46px; height: 32px;
+  border: none; background: transparent;
+  color: var(--mk-text); cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: background 0.1s;
+}
+.mk-titlebar-btn:hover { background: var(--mk-surface-hover); }
+.mk-titlebar-btn.mk-close:hover { background: #c42b1c; color: #fff; }
+
+/* ── Toolbar ── */
+.mk-toolbar {
+  display: flex; align-items: center;
+  gap: 1px; padding: 0 6px;
+  height: 38px;
+  background: var(--mk-toolbar-bg);
+  border-bottom: 1px solid var(--mk-border);
+  flex-shrink: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.mk-toolbar::-webkit-scrollbar { display: none; }
+
+.mk-tb-btn {
+  height: 28px; min-width: 28px; padding: 0 6px;
+  border: none; border-radius: 4px;
+  background: transparent; color: var(--mk-text);
+  cursor: pointer; font-size: 12px;
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  white-space: nowrap;
+  transition: background 0.1s;
+  flex-shrink: 0;
+}
+.mk-tb-btn:hover { background: var(--mk-surface-hover); }
+.mk-tb-btn.mk-active {
+  background: var(--mk-selection);
+  color: var(--mk-accent);
+}
+.mk-tb-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.mk-tb-sep {
+  width: 1px; height: 18px;
+  background: var(--mk-border);
+  margin: 0 3px; flex-shrink: 0;
+}
+.mk-tb-spacer { flex: 1; }
+
+/* Mode buttons */
+.mk-mode-group {
+  display: flex; align-items: center;
+  background: var(--mk-bg);
+  border: 1px solid var(--mk-border);
+  border-radius: 5px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.mk-mode-btn {
+  height: 24px; padding: 0 10px;
+  border: none; border-right: 1px solid var(--mk-border);
+  background: transparent; color: var(--mk-text-dim);
+  cursor: pointer; font-size: 11px;
+  transition: background 0.1s, color 0.1s;
+  flex-shrink: 0;
+}
+.mk-mode-btn:last-child { border-right: none; }
+.mk-mode-btn:hover { background: var(--mk-surface-hover); color: var(--mk-text); }
+.mk-mode-btn.mk-active { background: var(--mk-accent); color: var(--w-accent-text); }
+
+/* ── Editor layout ── */
+.mk-workspace {
+  flex: 1; min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+
+.mk-editor-pane {
+  flex: 1; min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.mk-divider-bar {
+  width: 4px;
+  background: var(--mk-divider);
+  cursor: col-resize;
+  flex-shrink: 0;
+  transition: background 0.1s;
+}
+.mk-divider-bar:hover { background: var(--mk-accent); }
+
+.mk-preview-pane {
+  flex: 1; min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-left: 1px solid var(--mk-border);
+}
+.mk-pane-label {
+  padding: 2px 10px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: var(--mk-text-dim);
+  background: var(--mk-surface);
+  border-bottom: 1px solid var(--mk-border);
+  text-transform: uppercase;
+  flex-shrink: 0;
+}
+
+/* CodeMirror host */
+.mk-cm-host {
+  flex: 1; min-height: 0;
+  overflow: hidden;
+}
+.mk-cm-host .cm-editor {
+  height: 100%;
+  font-family: var(--w-mono);
+  font-size: 14px;
+}
+.mk-cm-host .cm-scroller {
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--mk-scrollbar) transparent;
+}
+.mk-cm-host .cm-scroller::-webkit-scrollbar { width: 8px; }
+.mk-cm-host .cm-scroller::-webkit-scrollbar-thumb {
+  background: var(--mk-scrollbar); border-radius: 4px;
+}
+.mk-cm-host .cm-scroller::-webkit-scrollbar-thumb:hover {
+  background: var(--mk-scrollbar-hover);
+}
+
+/* ── Preview ── */
+.mk-preview { display:flex; flex:1; flex-direction:column; min-height:0; min-width:0; overflow:hidden; }
+.mk-reading-controls { display:flex; align-items:center; gap:4px; flex:0 0 30px; padding:0 8px; border-bottom:1px solid var(--mk-border); background:var(--mk-surface); }
+.mk-reading-controls button { height:24px; min-width:26px; padding:0 7px; border:1px solid transparent; border-radius:4px; background:transparent; color:var(--mk-text-dim); font:12px var(--w-font); cursor:pointer; }
+.mk-reading-controls button:hover:not(:disabled) { background:var(--mk-surface-hover); color:var(--mk-text); }
+.mk-reading-controls button[aria-pressed="true"] { background:var(--mk-selection); color:var(--mk-accent); }
+.mk-reading-controls button:focus-visible { outline:2px solid var(--mk-accent); outline-offset:-2px; }
+.mk-reading-controls button:disabled { opacity:.4; cursor:default; }
+.mk-reading-spacer { flex:1; }
+.mk-reading-reset { font-variant-numeric:tabular-nums; }
+.mk-preview-scroll {
+  flex: 1; min-height: 0;
+  overflow-y: auto;
+  overflow-x: auto;
+  padding: 24px 32px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--mk-scrollbar) transparent;
+  background: var(--mk-preview-bg);
+}
+.mk-preview-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+.mk-preview-scroll::-webkit-scrollbar-thumb {
+  background: var(--mk-scrollbar); border-radius: 4px;
+}
+
+.mk-preview-body {
+  max-width: 760px;
+  margin: 0 auto;
+  color: var(--mk-text);
+  font-size: calc(15px * var(--mk-reading-scale, 1));
+  line-height: 1.7;
+}
+
+/* 미리보기는 드래그로 텍스트를 선택·복사할 수 있어야 한다. 호스트 앱(tiles)이
+   body 에 user-select:none 을 걸어도 미리보기 영역은 강제로 허용하고, 이미지·
+   링크의 요소 드래그가 텍스트 선택 제스처를 가로채지 않도록 user-drag 를 끈다
+   (이게 없으면 드래그 시 선택 대신 드래그 커서로 바뀌고 선택이 안 됨). */
+.mk-preview-scroll,
+.mk-preview-scroll * {
+  user-select: text !important;
+  -webkit-user-select: text !important;
+}
+.mk-preview-scroll, .mk-preview-scroll * { -webkit-user-drag: none; }
+.mk-preview-body { cursor: auto; }
+/* Large documents convert in a worker; shown until the first result arrives. */
+.mk-preview-pending {
+  max-width: 760px;
+  margin: 0 auto;
+  color: var(--mk-text-dim, var(--mk-text));
+  opacity: 0.75;
+  font-size: 13px;
+}
+
+/* GitHub-style markdown */
+.mk-preview-body h1, .mk-preview-body h2 { border-bottom: 1px solid var(--mk-border); padding-bottom: 0.3em; }
+.mk-preview-body h1 { font-size: 2em; margin: 0.67em 0; }
+.mk-preview-body h2 { font-size: 1.5em; margin: 0.83em 0; }
+.mk-preview-body h3 { font-size: 1.25em; margin: 1em 0; }
+.mk-preview-body h4, .mk-preview-body h5, .mk-preview-body h6 { margin: 1em 0; }
+.mk-preview-body p { margin: 0.8em 0; }
+.mk-preview-body ul, .mk-preview-body ol { padding-left: 2em; margin: 0.8em 0; }
+.mk-preview-body li { margin: 0.25em 0; }
+.mk-preview-body blockquote {
+  border-left: 4px solid var(--mk-blockquote-border);
+  padding: 4px 16px;
+  margin: 0.8em 0;
+  color: var(--mk-text-dim);
+  background: var(--mk-code-bg);
+  border-radius: 0 4px 4px 0;
+}
+.mk-preview-body code {
+  background: var(--mk-code-bg);
+  border-radius: 3px;
+  padding: 0.2em 0.4em;
+  font-family: var(--w-mono);
+  font-size: 0.875em;
+}
+.mk-preview-body pre {
+  background: var(--mk-code-bg);
+  border-radius: 6px;
+  padding: 16px;
+  overflow-x: auto;
+  margin: 0.8em 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--mk-scrollbar) transparent;
+}
+.mk-preview-body pre code {
+  background: none;
+  padding: 0;
+  font-size: calc(13px * var(--mk-reading-scale, 1));
+  line-height: 1.5;
+}
+.mk-reading-view .mk-preview-body pre { width:max-content; min-width:100%; max-width:none; overflow:visible; }
+.mk-reading-view .mk-preview-body pre code { display:block; overflow:visible; white-space:pre; }
+.mk-reading-wrap .mk-preview-body { overflow-wrap:anywhere; }
+.mk-reading-wrap .mk-preview-body pre { width:auto; min-width:0; max-width:100%; white-space:pre-wrap; }
+.mk-reading-wrap .mk-preview-body pre code { white-space:pre-wrap; overflow-wrap:anywhere; }
+.mk-preview-body table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0.8em 0;
+}
+.mk-preview-body th {
+  background: var(--mk-table-header-bg);
+  border: 1px solid var(--mk-table-border);
+  padding: 8px 12px;
+  text-align: left;
+  font-weight: 600;
+}
+.mk-preview-body td {
+  border: 1px solid var(--mk-table-border);
+  padding: 8px 12px;
+}
+.mk-preview-body tr:nth-child(even) { background: var(--mk-code-bg); }
+.mk-preview-body a { color: var(--mk-accent); text-decoration: none; }
+.mk-preview-body a:hover { text-decoration: underline; }
+.mk-preview-body img { max-width: 100%; border-radius: 4px; }
+.mk-preview-body hr {
+  border: none;
+  border-top: 1px solid var(--mk-border);
+  margin: 1.5em 0;
+}
+
+/* ── Status bar ── */
+.mk-statusbar {
+  display: flex; align-items: center;
+  gap: 16px; height: 22px;
+  padding: 0 10px;
+  background: var(--mk-statusbar-bg);
+  font-size: 11px; color: var(--w-text2);
+  flex-shrink: 0;
+}
+.mk-statusbar-item { display: flex; align-items: center; gap: 4px; }
+.mk-statusbar-right { margin-left: auto; display: flex; gap: 16px; }
+.mk-status-saved { color: #73c991; font-weight: 600; }
+.mk-status-unsaved { color: #e2c08d; font-weight: 600; }
+
+/* ── TOC panel ── */
+.mk-toc-panel {
+  width: 220px;
+  background: var(--mk-surface);
+  border-right: 1px solid var(--mk-border);
+  display: flex; flex-direction: column;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+.mk-toc-header {
+  padding: 8px 12px;
+  font-size: 11px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.1em;
+  color: var(--mk-text-dim);
+  border-bottom: 1px solid var(--mk-border);
+  flex-shrink: 0;
+}
+.mk-toc-list {
+  flex: 1; overflow-y: auto; padding: 6px 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--mk-scrollbar) transparent;
+}
+.mk-toc-item {
+  display: block;
+  padding: 3px 12px;
+  font-size: 12px;
+  color: var(--mk-text-dim);
+  cursor: pointer;
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color 0.1s, background 0.1s;
+}
+.mk-toc-item:hover { color: var(--mk-text); background: var(--mk-surface-hover); }
+.mk-toc-item.mk-toc-h1 { font-weight: 600; color: var(--mk-text); }
+.mk-toc-item.mk-toc-h2 { padding-left: 20px; }
+.mk-toc-item.mk-toc-h3 { padding-left: 28px; font-size: 11px; }
+.mk-toc-item.mk-toc-h4, .mk-toc-item.mk-toc-h5, .mk-toc-item.mk-toc-h6 {
+  padding-left: 36px; font-size: 11px;
+}
+
+/* ── Code highlighting ──
+   Preview.tsx loads highlight.js' github-dark sheet, whose pale token colours assume a dark code block.
+   The code block takes the theme's own background, so on the light themes that was pale text on a pale
+   block and could hardly be read. Plain code follows the theme's text colour everywhere, and the light
+   themes get a light palette (GitHub's, with every colour at least 4.5:1 against the block). */
+.mk-preview-body .hljs { color: var(--mk-text); }
+/* github-dark draws section titles (a heading inside a code block) in a blue too dim for the dark themes. */
+.mk-preview-body .hljs-section { color: #58a6ff; }
+:is([data-theme="light"], [data-theme="githublight"], [data-theme="classic-light"], [data-theme="vscode-light"]) .mk-preview-body :is(.hljs-doctag, .hljs-keyword, .hljs-template-tag, .hljs-template-variable, .hljs-type, .hljs-variable.language_) { color: #cf222e; }
+:is([data-theme="light"], [data-theme="githublight"], [data-theme="classic-light"], [data-theme="vscode-light"]) .mk-preview-body :is(.hljs-title, .hljs-title.class_, .hljs-title.function_) { color: #8250df; }
+:is([data-theme="light"], [data-theme="githublight"], [data-theme="classic-light"], [data-theme="vscode-light"]) .mk-preview-body :is(.hljs-attr, .hljs-attribute, .hljs-literal, .hljs-meta, .hljs-number, .hljs-operator, .hljs-selector-attr, .hljs-selector-class, .hljs-selector-id, .hljs-variable) { color: #0550ae; }
+:is([data-theme="light"], [data-theme="githublight"], [data-theme="classic-light"], [data-theme="vscode-light"]) .mk-preview-body :is(.hljs-regexp, .hljs-string) { color: #0a3069; }
+:is([data-theme="light"], [data-theme="githublight"], [data-theme="classic-light"], [data-theme="vscode-light"]) .mk-preview-body :is(.hljs-built_in, .hljs-symbol) { color: #953800; }
+:is([data-theme="light"], [data-theme="githublight"], [data-theme="classic-light"], [data-theme="vscode-light"]) .mk-preview-body :is(.hljs-code, .hljs-comment, .hljs-formula) { color: #57606a; }
+:is([data-theme="light"], [data-theme="githublight"], [data-theme="classic-light"], [data-theme="vscode-light"]) .mk-preview-body :is(.hljs-name, .hljs-quote, .hljs-selector-pseudo, .hljs-selector-tag) { color: #116329; }
+:is([data-theme="light"], [data-theme="githublight"], [data-theme="classic-light"], [data-theme="vscode-light"]) .mk-preview-body :is(.hljs-subst, .hljs-emphasis, .hljs-strong) { color: var(--mk-text); }
+:is([data-theme="light"], [data-theme="githublight"], [data-theme="classic-light"], [data-theme="vscode-light"]) .mk-preview-body .hljs-section { color: #0550ae; }
+:is([data-theme="light"], [data-theme="githublight"], [data-theme="classic-light"], [data-theme="vscode-light"]) .mk-preview-body .hljs-bullet { color: #7d4e00; }
+:is([data-theme="light"], [data-theme="githublight"], [data-theme="classic-light"], [data-theme="vscode-light"]) .mk-preview-body .hljs-addition { color: #116329; background-color: #dafbe1; }
+:is([data-theme="light"], [data-theme="githublight"], [data-theme="classic-light"], [data-theme="vscode-light"]) .mk-preview-body .hljs-deletion { color: #82071e; background-color: #ffebe9; }

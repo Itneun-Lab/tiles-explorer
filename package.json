@@ -1,0 +1,17 @@
+{
+  "name": "tauri-lab-tools",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "sync:local": "node scripts/sync-local-paths.mjs",
+    "test": "node --test scripts/tests/*.test.mjs && npm --prefix app test",
+    "verify": "npm test && npm --prefix app run build && npm run test:rust && npm run test:update-script",
+    "test:rust": "cargo test --locked --manifest-path library/file-explorer-lib/src-tauri/Cargo.toml -p file-explorer-lib -p media-core --lib && cargo test --locked --manifest-path app/src-tauri/Cargo.toml -p tiles-explorer -p cmd-lib -p archive-lib -p video-lib --lib",
+    "test:update-script": "powershell -NoLogo -NoProfile -ExecutionPolicy Bypass -File app/src-tauri/src/update/install-update.test.ps1",
+    "test:explorer:native": "node scripts/test-explorer-native.mjs",
+    "test:browser": "node scripts/test-browser.mjs",
+    "licenses": "node scripts/third-party-licenses.mjs",
+    "update:local": "node scripts/update-local.mjs"
+  }
+}

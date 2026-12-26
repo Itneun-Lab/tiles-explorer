@@ -1,0 +1,181 @@
+@import "../../document-view/toolbar.css";
+@import "./inkgreen-theme.css";
+:root, [data-theme] {
+  --pd-bg: var(--w-bg);
+  --pd-surface: var(--w-toolbar);
+  --pd-border: var(--w-border);
+  --pd-text: var(--w-text1);
+  --pd-text-dim: var(--w-text2);
+  --pd-accent: var(--w-accent);
+  --pd-titlebar-bg: var(--w-titlebar);
+  --pd-toolbar-bg: var(--w-toolbar);
+  --pd-page-bg: var(--w-content);
+  --pd-scrollbar: var(--w-border-strong);
+}
+
+.pd-titlebar {
+  display: flex; align-items: center; height: 32px;
+  background: var(--pd-titlebar-bg);
+  border-bottom: 1px solid var(--pd-border);
+  -webkit-app-region: drag; flex-shrink: 0;
+}
+.pd-titlebar-title { flex: 1; padding: 0 12px; font-size: 12px; color: var(--pd-text-dim); }
+.pd-titlebar-controls { display: flex; -webkit-app-region: no-drag; }
+.pd-titlebar-btn {
+  width: 46px; height: 32px; border: none; background: transparent;
+  color: var(--pd-text); cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+.pd-titlebar-btn:hover { background: var(--pd-surface); }
+.pd-titlebar-btn.pd-close:hover { background: #c42b1c; color: #fff; }
+
+.pd-toolbar {
+  display: flex; align-items: center;
+  flex-wrap: wrap;
+  gap: 6px; padding: 6px 10px;
+  background: var(--pd-toolbar-bg);
+  border-bottom: 1px solid var(--pd-border);
+  flex-shrink: 0;
+}
+.pd-tb-btn {
+  padding: 5px 10px;
+  border: 1px solid var(--pd-border);
+  background: transparent;
+  color: var(--pd-text);
+  border-radius: 4px;
+  font-size: 12px;
+  cursor: pointer;
+  min-width: 28px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.pd-tb-btn:hover:not(:disabled) { background: var(--pd-surface); }
+.pd-tb-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.pd-tb-btn.pd-active {
+  background: var(--pd-accent, #3b82f6);
+  color: var(--w-accent-text);
+  border-color: var(--pd-accent, #3b82f6);
+}
+.pd-tb-input {
+  width: 50px;
+  padding: 4px 6px;
+  background: var(--pd-bg);
+  border: 1px solid var(--pd-border);
+  border-radius: 4px;
+  color: var(--pd-text);
+  font-size: 12px;
+  text-align: center;
+  outline: none;
+}
+.pd-tb-info {
+  font-size: 12px; color: var(--pd-text-dim);
+  padding: 0 6px;
+}
+.pd-tb-spacer { flex: 1; }
+.pd-tb-sep { width: 1px; height: 18px; background: var(--pd-border); margin: 0 4px; }
+
+/* 컴포넌트 루트 골격 — styles.css 만 가져가는 호스트(타일 앱)에서도 뷰어가
+   flex 로 잘리도록 여기서 정의한다(App.css 는 단독 실행 데모 전용). 이게
+   없으면 루트가 block → .pd-viewer flex:1 무시 → 뷰어가 콘텐츠 높이로
+   부풀어 overflow:auto 가 무의미해지고 휠/페이지 이동이 전부 죽는다. */
+.pd-root {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  background: var(--pd-bg, #1a1a1a);
+  color: var(--pd-text, #e0e0e0);
+  font-family: var(--w-font);
+}
+
+.pd-viewer {
+  flex: 1; min-height: 0;
+  overflow: auto;
+  padding: 20px;
+  background: var(--pd-page-bg);
+  scrollbar-width: thin;
+  scrollbar-color: var(--pd-scrollbar) transparent;
+  display: flex;
+  flex-direction: column;
+  /* `safe center` falls back to flex-start when a page is wider than the
+     container — without it, overflowing pages get cut off on the left and
+     the scrollbar can't reach them. */
+  align-items: safe center;
+  gap: 16px;
+  /* Default cursor — selection-friendly. Holding Space arms the hand tool. */
+  cursor: default;
+}
+.pd-viewer.pd-pan-armed { cursor: grab; user-select: none; }
+.pd-viewer.pd-panning { cursor: grabbing; user-select: none; }
+.pd-viewer::-webkit-scrollbar { width: 12px; height: 12px; }
+.pd-viewer::-webkit-scrollbar-thumb { background: var(--pd-scrollbar); border-radius: 6px; }
+
+.pd-pages {
+  display: flex; flex-direction: column;
+  /* As wide as the pane, whatever the pages measure: each page box centres itself in the pane with
+     an inline margin, and a page wider than the pane starts at the left and overflows to the right.
+     Centring every page in the widest one pushed the first page aside, or out of sight. */
+  align-self: stretch;
+  align-items: flex-start;
+  position: relative;
+  gap: 16px;
+}
+/* Invisible strut as wide as the widest page plus the right margin: the horizontal scroll range. */
+.pd-extent {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 1px;
+  visibility: hidden;
+  pointer-events: none;
+}
+.pd-page-placeholder {
+  /* Placeholder reserves space for a page before it renders.
+     flex-shrink:0 prevents the flex container from collapsing it. */
+  flex-shrink: 0;
+  position: relative;
+  background: transparent;
+}
+.pd-page-canvas {
+  background: #fff;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+  display: block;
+}
+
+.pd-empty {
+  flex: 1;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 16px;
+  color: var(--pd-text-dim);
+}
+.pd-empty-icon { font-size: 56px; opacity: 0.4; }
+.pd-empty-message { max-width: 520px; padding: 0 16px; text-align: center; line-height: 1.5; }
+/* The renderer's own wording, for whoever has to report the file. */
+.pd-empty-detail { max-width: 520px; padding: 0 16px; margin-top: -8px; font-size: 11px; opacity: 0.75; text-align: center; word-break: break-all; user-select: text; }
+.pd-open-btn {
+  background: var(--pd-accent);
+  color: var(--w-accent-text);
+  border: none; border-radius: 6px;
+  padding: 10px 24px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.pd-status {
+  display: flex; align-items: center;
+  gap: 12px;
+  height: 22px;
+  padding: 0 10px;
+  background: var(--pd-toolbar-bg);
+  border-top: 1px solid var(--pd-border);
+  font-size: 11px;
+  color: var(--pd-text-dim);
+  flex-shrink: 0;
+}
+
+/* Keep explicit page alignment authoritative during zoom/layout changes. */
+.pd-viewer { overflow-anchor: none; scroll-behavior: auto; }
+
+.pd-toolbar.dv-toolbar { padding: 5px 8px; gap: 6px; min-height: 44px; height: auto; flex-wrap: wrap; font-size: 13px; }

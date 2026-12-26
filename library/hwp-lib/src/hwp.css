@@ -1,0 +1,144 @@
+@import "../../document-view/toolbar.css";
+@import "./inkgreen-theme.css";
+/* HWP viewer — page list with paged SVG renders from @rhwp/core. Each
+   SVG comes with embedded width/height so the host just centers it. */
+
+.hwp-root {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: var(--w-content);
+  color: var(--w-text1);
+  font-family: var(--w-font);
+  font-size: 13px;
+  overflow: hidden;
+}
+
+.hwp-titlebar {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  font-size: 12px;
+  background: var(--w-bg);
+  border-bottom: 1px solid var(--w-border);
+  flex-shrink: 0;
+}
+
+.hwp-toolbar {
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  background: var(--w-bg);
+  border-bottom: 1px solid var(--w-border);
+  flex-shrink: 0;
+  font-size: 12px;
+}
+.hwp-toolbar button {
+  background: var(--w-toolbar);
+  color: var(--w-text1);
+  border: 1px solid var(--w-border);
+  border-radius: 3px;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+}
+.hwp-toolbar button:hover:not(:disabled) { background: var(--w-border); }
+.hwp-toolbar button:disabled { opacity: 0.4; cursor: not-allowed; }
+.hwp-toolbar input[type="number"] {
+  width: 56px;
+  background: var(--w-toolbar);
+  color: var(--w-text1);
+  border: 1px solid var(--w-border);
+  border-radius: 3px;
+  padding: 3px 6px;
+  font-size: 12px;
+  font-family: inherit;
+  text-align: right;
+}
+.hwp-toolbar .hwp-sep { width: 1px; height: 16px; background: var(--w-border); margin: 0 4px; }
+.hwp-toolbar .hwp-page-info { color: var(--w-text2); }
+.hwp-toolbar .hwp-zoom-label { min-width: 38px; text-align: center; color: var(--w-text2); }
+
+.hwp-body {
+  flex: 1;
+  overflow: auto;
+  /* No flex layout here — virtualizer uses absolute positioning inside a
+     single relative-positioned spacer div. Padding is baked into the
+     virtual offset via PAGE_GAP in the estimateSize function. */
+  background: var(--w-titlebar);
+  position: relative;
+}
+
+.hwp-page {
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  /* position: absolute is set inline by the virtualizer. */
+  overflow: hidden;
+  /* Centering is done inline with `left`: a page wider than the pane starts at the left margin. */
+}
+
+/* Invisible strut as wide as the widest page plus its margins: the horizontal scroll range. */
+.hwp-extent {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 1px;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* SVG wrapper fills the page box exactly; the normalised SVG (width/height=100%
+   + viewBox) scales proportionally to fill it. */
+.hwp-page-svg-wrap {
+  display: block;
+  line-height: 0;
+  width: 100%;
+  height: 100%;
+}
+.hwp-page-svg-wrap svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Placeholder shown while a page SVG is not yet cached.
+   Background matches the page background so the gap is invisible. */
+.hwp-page-placeholder {
+  display: block;
+  background: #ffffff;
+}
+
+.hwp-loading,
+.hwp-error {
+  padding: 16px;
+  color: var(--w-text2);
+  text-align: center;
+}
+.hwp-error { color: var(--w-danger, #dc2626); }
+/* The parser's own wording, for whoever has to report the file. */
+.hwp-error-detail {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--w-text2);
+  word-break: break-all;
+  user-select: text;
+}
+
+.hwp-viewer-mode .hwp-titlebar { display: none; }
+
+/* 자동 맞춤 활성 버튼 표시 */
+.hwp-toolbar button.hwp-active {
+  background: var(--w-sel-bg);
+  border-color: var(--w-accent);
+  color: var(--w-accent);
+}
+
+/* Keep explicit page alignment authoritative during zoom/layout changes. */
+.hwp-body { overflow-anchor: none; scroll-behavior: auto; }
+
+.hwp-toolbar.dv-toolbar { padding: 5px 8px; gap: 6px; min-height: 44px; height: auto; flex-wrap: wrap; font-size: 13px; }

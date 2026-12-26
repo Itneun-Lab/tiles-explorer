@@ -1,0 +1,416 @@
+@import "./inkgreen-theme.css";
+/* 컴포넌트 루트 골격 — styles.css 만 가져가는 호스트(타일 앱)용. App.css 는
+   데모 전용이라 여기 없으면 루트가 block 이 되어 내부 flex:1 레이아웃(툴바/
+   그리드/싱글뷰)이 콘텐츠 높이로 부풀 수 있다(pdf-lib 에서 실증된 버그 부류). */
+.pv-root {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  background: var(--pv-bg, #1a1a1a);
+  color: var(--pv-text, #e0e0e0);
+  font-family: var(--w-font);
+}
+
+/* ── Variables ── */
+:root, [data-theme] {
+  --pv-bg: var(--w-bg);
+  --pv-surface: var(--w-toolbar);
+  --pv-surface-hover: var(--w-field);
+  --pv-border: var(--w-border);
+  --pv-text: var(--w-text1);
+  --pv-text-dim: var(--w-text2);
+  --pv-accent: var(--w-accent);
+  --pv-titlebar-bg: var(--w-titlebar);
+  --pv-toolbar-bg: var(--w-toolbar);
+  --pv-thumb-bg: var(--w-content);
+  --pv-thumb-hover: var(--w-field);
+  --pv-thumb-selected: var(--w-sel-bg);
+  --pv-thumb-selected-border: var(--w-accent);
+  --pv-overlay-bg: rgba(0, 0, 0, 0.7);
+  --pv-scrollbar: var(--w-border-strong);
+  --pv-scrollbar-hover: var(--w-text3);
+}
+
+/* ── TitleBar ── */
+.pv-titlebar {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  background: var(--pv-titlebar-bg);
+  border-bottom: 1px solid var(--pv-border);
+  -webkit-app-region: drag;
+  flex-shrink: 0;
+  user-select: none;
+}
+.pv-titlebar-title {
+  flex: 1;
+  padding: 0 12px;
+  font-size: 12px;
+  color: var(--pv-text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pv-titlebar-controls { display: flex; -webkit-app-region: no-drag; }
+.pv-titlebar-btn {
+  width: 46px; height: 32px;
+  border: none; background: transparent;
+  color: var(--pv-text); cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: background 0.1s;
+}
+.pv-titlebar-btn:hover { background: var(--pv-surface-hover); }
+.pv-titlebar-btn.pv-close:hover { background: #c42b1c; color: #fff; }
+
+/* ── Toolbar ── */
+.pv-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 6px;
+  height: 38px;
+  background: var(--pv-toolbar-bg);
+  border-bottom: 1px solid var(--pv-border);
+  flex-shrink: 0;
+}
+.pv-toolbar-btn {
+  width: 30px; height: 30px;
+  border: none; border-radius: 4px;
+  background: transparent;
+  color: var(--pv-text);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: background 0.1s;
+  flex-shrink: 0;
+}
+.pv-toolbar-btn:hover { background: var(--pv-surface-hover); }
+.pv-toolbar-btn.pv-active {
+  background: var(--pv-thumb-selected);
+  color: var(--pv-accent);
+}
+.pv-toolbar-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+/* 이름/날짜 정렬 버튼 — 텍스트 라벨이 아이콘 버튼용 30px 정사각을 넘쳐 두 줄로
+   접히던 것을 폭 자동+줄바꿈 금지로 수정. */
+.pv-toolbar-btn-text {
+  width: auto;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+.pv-toolbar-sep {
+  width: 1px; height: 20px;
+  background: var(--pv-border);
+  margin: 0 4px; flex-shrink: 0;
+}
+.pv-toolbar-spacer { flex: 1; }
+.pv-toolbar-info {
+  font-size: 11px;
+  color: var(--pv-text-dim);
+  padding: 0 8px;
+  white-space: nowrap;
+}
+
+/* ── Grid View ── */
+.pv-grid-wrap {
+  flex: 1; min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 12px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--pv-scrollbar) transparent;
+}
+.pv-grid-wrap::-webkit-scrollbar { width: 8px; }
+.pv-grid-wrap::-webkit-scrollbar-thumb {
+  background: var(--pv-scrollbar); border-radius: 4px;
+}
+.pv-grid-wrap::-webkit-scrollbar-thumb:hover { background: var(--pv-scrollbar-hover); }
+
+.pv-grid-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.pv-thumb-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  border-radius: 6px;
+  border: 2px solid transparent;
+  padding: 6px;
+  background: var(--pv-thumb-bg);
+  transition: background 0.1s, border-color 0.1s;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+.pv-thumb-cell:hover { background: var(--pv-thumb-hover); }
+.pv-thumb-cell.pv-selected {
+  background: var(--pv-thumb-selected);
+  border-color: var(--pv-thumb-selected-border);
+}
+.pv-thumb-img-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #000;
+}
+.pv-thumb-img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.pv-thumb-name {
+  width: 100%;
+  font-size: 11px;
+  color: var(--pv-text-dim);
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pv-thumb-cell.pv-selected .pv-thumb-name { color: var(--pv-text); }
+
+.pv-gif-badge {
+  position: absolute;
+  bottom: 2px; right: 2px;
+  background: rgba(0,0,0,0.7);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 4px;
+  border-radius: 3px;
+  pointer-events: none;
+}
+
+/* ── Single View ── */
+.pv-single-wrap {
+  flex: 1; min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  background: #000;
+  overflow: hidden;
+}
+.pv-single-canvas {
+  flex: 1; min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+  cursor: grab;
+}
+.pv-single-canvas.pv-dragging { cursor: grabbing; }
+.pv-single-img {
+  max-width: none;
+  max-height: none;
+  display: block;
+  pointer-events: none;
+  transform-origin: center center;
+  user-select: none;
+  -webkit-user-drag: none;
+  /* 큰 원본(수천만 화소) 사진을 확대/축소할 때마다 리페인트하지 않고 GPU
+     레이어로 미리 승격 — +/-/0 줌 조작의 체감 버벅임을 줄인다. */
+  will-change: transform;
+}
+
+/* Embedded (viewer) mode: force the image to fit within the canvas at
+   zoom=1, so dropping a photo into a tile shows the whole thing immediately.
+   Zoom + pan still work — the transform multiplies against a fit base. */
+.pv-viewer-mode .pv-single-img {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+.pv-single-nav {
+  position: absolute;
+  top: 50%; transform: translateY(-50%);
+  width: 44px; height: 60px;
+  border: none; border-radius: 6px;
+  background: var(--pv-overlay-bg);
+  color: #fff;
+  font-size: 20px;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0;
+  transition: opacity 0.15s;
+  z-index: 10;
+}
+.pv-single-wrap:hover .pv-single-nav { opacity: 1; }
+.pv-single-nav:hover { background: rgba(0,0,0,0.85); }
+.pv-single-nav.pv-prev { left: 10px; }
+.pv-single-nav.pv-next { right: 10px; }
+
+/* GIF controls */
+.pv-gif-controls {
+  position: absolute;
+  bottom: 12px; left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 8px;
+  background: var(--pv-overlay-bg);
+  border-radius: 20px;
+  padding: 6px 14px;
+  opacity: 0;
+  transition: opacity 0.15s;
+  z-index: 10;
+}
+.pv-single-wrap:hover .pv-gif-controls { opacity: 1; }
+.pv-gif-controls button {
+  background: transparent; border: none;
+  color: #fff; cursor: pointer;
+  font-size: 14px;
+  display: flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; border-radius: 50%;
+  transition: background 0.1s;
+}
+.pv-gif-controls button:hover { background: rgba(255,255,255,0.2); }
+.pv-gif-label {
+  font-size: 11px; color: rgba(255,255,255,0.8);
+  font-weight: 600; letter-spacing: 0.05em;
+}
+
+/* Filmstrip */
+.pv-filmstrip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  height: 80px;
+  background: var(--pv-toolbar-bg);
+  border-top: 1px solid var(--pv-border);
+  overflow-x: auto;
+  overflow-y: hidden;
+  flex-shrink: 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--pv-scrollbar) transparent;
+}
+.pv-filmstrip::-webkit-scrollbar { height: 4px; }
+.pv-filmstrip::-webkit-scrollbar-thumb {
+  background: var(--pv-scrollbar); border-radius: 2px;
+}
+/* Virtualized filmstrip — the inner track uses absolute positioning so
+   the outer element must be position:relative and must not use flex gap
+   (spacing is encoded in the virtualizer item size instead). */
+.pv-filmstrip.pv-filmstrip-virtual {
+  display: block;
+  position: relative;
+  padding: 0 8px;
+}
+.pv-film-thumb {
+  width: 60px; height: 60px;
+  flex-shrink: 0;
+  border-radius: 4px;
+  border: 2px solid transparent;
+  overflow: hidden;
+  cursor: pointer;
+  background: #000;
+  display: flex; align-items: center; justify-content: center;
+  transition: border-color 0.1s;
+}
+.pv-film-thumb:hover { border-color: var(--pv-text-dim); }
+.pv-film-thumb.pv-film-active { border-color: var(--pv-accent); }
+.pv-film-thumb img {
+  width: 100%; height: 100%;
+  object-fit: cover;
+}
+
+/* ── Empty state ── */
+.pv-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  color: var(--pv-text-dim);
+}
+.pv-empty-icon { font-size: 48px; opacity: 0.4; }
+.pv-empty-text { font-size: 14px; }
+.pv-open-btn {
+  background: var(--pv-accent);
+  color: var(--w-accent-text);
+  border: none;
+  border-radius: 6px;
+  padding: 10px 24px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: opacity 0.1s;
+}
+.pv-open-btn:hover { opacity: 0.85; }
+
+/* ── HEIC placeholder (loading / error) ── */
+.pv-heic-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: #111;
+  color: rgba(255,255,255,0.5);
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  overflow: hidden;
+}
+.pv-heic-placeholder.pv-heic-error {
+  color: rgba(220,80,80,0.8);
+}
+.pv-heic-label {
+  font-size: 9px;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+@keyframes pv-spin {
+  to { transform: rotate(360deg); }
+}
+.pv-heic-spinner {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255,255,255,0.15);
+  border-top-color: rgba(255,255,255,0.6);
+  border-radius: 50%;
+  animation: pv-spin 0.7s linear infinite;
+}
+
+/* Full-size HEIC placeholder in single-image view */
+.pv-single-heic-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 12px;
+  color: rgba(255,255,255,0.6);
+  font-size: 14px;
+}
+.pv-single-heic-wrap .pv-heic-spinner {
+  width: 28px;
+  height: 28px;
+  border-width: 3px;
+}
+
+/* ── Status bar ── */
+.pv-statusbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 22px;
+  padding: 0 10px;
+  background: var(--pv-toolbar-bg);
+  border-top: 1px solid var(--pv-border);
+  font-size: 11px;
+  color: var(--pv-text-dim);
+  flex-shrink: 0;
+}

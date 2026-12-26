@@ -1,0 +1,25 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body, #root {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--w-bg);
+  /* Titlebar lives outside .fe-root, so set the sans stack here too
+     — otherwise it falls back to the browser default (serif). */
+  font-family: var(--w-font);
+}
+
+.app-container {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  /* data-theme lives here, so var(--w-bg) re-resolves per light/dark */
+  background: var(--w-bg);
+  color: var(--w-text1);
+}

@@ -1,0 +1,15 @@
+node_modules/
+dist/
+dist-ssr/
+*.log
+.DS_Store
+.vscode/
+
+# Rust / Tauri
+src-tauri/target/
+src-tauri/gen/schemas/
+
+# Auto-copied by vite.config.ts (WASM/worker assets) — regenerated on every
+# Vite start/build. See libarchiveAssetsPlugin / sqliteAssetsPlugin.
+public/libarchive/
+public/sqlite/

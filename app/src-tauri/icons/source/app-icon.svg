@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 20 20">
+  <!-- Three panes of a tiled window: one tall, two stacked. Same mark as the title bar (TitleBar.tsx
+       .app-brand-mark). Deliberately not four equal squares: that reads as the Windows Start button on the
+       taskbar. app-icon.png is this drawing at 1024px; `npx tauri icon src-tauri/icons/source/app-icon.png`
+       makes the other sizes. -->
+  <rect x="1" y="1" width="8" height="18" rx="1.8" fill="#78a7ff"/><rect x="11" y="1" width="8" height="11" rx="1.8" fill="#a9c7ff"/><rect x="11" y="14" width="8" height="5" rx="1.8" fill="#5584e8"/>
+</svg>

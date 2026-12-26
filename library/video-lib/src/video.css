@@ -1,0 +1,467 @@
+@import "./inkgreen-theme.css";
+@import "../../document-view/toolbar.css";
+/* 컴포넌트 루트 골격 — styles.css 만 가져가는 호스트(타일 앱)용. App.css 는
+   데모 전용이라 여기 없으면 루트가 block 이 되어 내부 flex:1 레이아웃이
+   콘텐츠 높이로 부풀 수 있다(pdf-lib 에서 실증된 버그 부류). */
+.vl-root {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  background: var(--vl-bg, #0d0d0d);
+  color: var(--vl-text, #e0e0e0);
+  font-family: var(--w-font);
+}
+
+/* ── Variables ── */
+:root, [data-theme] {
+  --vl-bg: var(--w-bg);
+  --vl-surface: var(--w-toolbar);
+  --vl-surface-hover: var(--w-field);
+  --vl-border: var(--w-border);
+  --vl-text: var(--w-text1);
+  --vl-text-dim: var(--w-text2);
+  --vl-accent: var(--w-accent);
+  --vl-accent-hover: var(--w-accent);
+  --vl-titlebar-bg: var(--w-titlebar);
+  --vl-toolbar-bg: var(--w-toolbar);
+  --vl-thumb-bg: var(--w-content);
+  --vl-thumb-hover: var(--w-field);
+  --vl-thumb-selected: var(--w-sel-bg);
+  --vl-overlay-bg: rgba(0, 0, 0, 0.85);
+  --vl-progress-bg: rgba(255,255,255,0.2);
+  --vl-progress-buffered: rgba(255,255,255,0.35);
+  --vl-progress-played: var(--w-accent);
+  --vl-scrollbar: var(--w-border-strong);
+  --vl-scrollbar-hover: var(--w-text3);
+}
+
+/* ── TitleBar ── */
+.vl-titlebar {
+  display: flex; align-items: center;
+  height: 32px;
+  background: var(--vl-titlebar-bg);
+  border-bottom: 1px solid var(--vl-border);
+  -webkit-app-region: drag;
+  flex-shrink: 0; user-select: none;
+}
+.vl-titlebar-title {
+  flex: 1; padding: 0 12px;
+  font-size: 12px; color: var(--vl-text-dim);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.vl-titlebar-controls { display: flex; -webkit-app-region: no-drag; }
+.vl-titlebar-btn {
+  width: 46px; height: 32px;
+  border: none; background: transparent;
+  color: var(--vl-text); cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: background 0.1s;
+}
+.vl-titlebar-btn:hover { background: var(--vl-surface-hover); }
+.vl-titlebar-btn.vl-close:hover { background: #c42b1c; color: #fff; }
+
+/* ── Toolbar ── */
+.vl-toolbar {
+  display: flex; align-items: center;
+  gap: 2px; padding: 0 6px;
+  height: 38px;
+  background: var(--vl-toolbar-bg);
+  border-bottom: 1px solid var(--vl-border);
+  flex-shrink: 0;
+}
+.vl-tb-btn {
+  height: 30px; min-width: 30px; padding: 0 8px;
+  border: none; border-radius: 4px;
+  background: transparent; color: var(--vl-text);
+  cursor: pointer; font-size: 12px;
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  transition: background 0.1s;
+}
+.vl-tb-btn:hover { background: var(--vl-surface-hover); }
+.vl-tb-btn.vl-active {
+  background: var(--vl-thumb-selected);
+  color: var(--vl-accent);
+}
+.vl-tb-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.vl-tb-sep {
+  width: 1px; height: 20px;
+  background: var(--vl-border);
+  margin: 0 4px;
+}
+.vl-tb-spacer { flex: 1; }
+.vl-tb-info {
+  font-size: 11px; color: var(--vl-text-dim);
+  padding: 0 8px; white-space: nowrap;
+}
+
+/* ── Grid View ── */
+.vl-grid-wrap {
+  flex: 1; min-height: 0;
+  overflow-y: auto; padding: 12px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--vl-scrollbar) transparent;
+}
+.vl-grid-wrap::-webkit-scrollbar { width: 8px; }
+.vl-grid-wrap::-webkit-scrollbar-thumb {
+  background: var(--vl-scrollbar); border-radius: 4px;
+}
+.vl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+.vl-card {
+  display: flex; flex-direction: column;
+  border-radius: 8px; overflow: hidden;
+  background: var(--vl-thumb-bg);
+  cursor: pointer;
+  transition: background 0.1s, transform 0.1s;
+  border: 2px solid transparent;
+}
+.vl-card:hover {
+  background: var(--vl-thumb-hover);
+  transform: translateY(-2px);
+}
+.vl-card.vl-selected {
+  border-color: var(--vl-accent);
+  background: var(--vl-thumb-selected);
+}
+.vl-card-thumb {
+  width: 100%; aspect-ratio: 16/9;
+  background: #000;
+  display: flex; align-items: center; justify-content: center;
+  position: relative;
+  overflow: hidden;
+}
+.vl-card-thumb img {
+  width: 100%; height: 100%;
+  object-fit: cover;
+}
+.vl-card-thumb-placeholder {
+  font-size: 36px; opacity: 0.3;
+}
+.vl-card-ext {
+  position: absolute;
+  bottom: 6px; right: 6px;
+  background: rgba(0,0,0,0.7);
+  color: #fff;
+  font-size: 9px; font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 3px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.vl-card-play {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0;
+  background: rgba(0,0,0,0.4);
+  transition: opacity 0.15s;
+  font-size: 32px;
+  color: #fff;
+}
+.vl-card:hover .vl-card-play { opacity: 1; }
+.vl-card-meta {
+  padding: 8px 10px;
+  display: flex; flex-direction: column;
+  gap: 2px;
+}
+.vl-card-name {
+  font-size: 12px;
+  color: var(--vl-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vl-card-info {
+  font-size: 10px;
+  color: var(--vl-text-dim);
+}
+
+/* ── Player View ── */
+.vl-player-wrap {
+  flex: 1; min-height: 0;
+  display: flex; flex-direction: column;
+  background: #000;
+  position: relative;
+}
+.vl-player-canvas {
+  flex: 1; min-height: 0;
+  position: relative;
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden;
+}
+.vl-player-canvas video {
+  max-width: 100%;
+  max-height: 100%;
+  width: 100%; height: 100%;
+  object-fit: contain;
+  background: #000;
+  cursor: pointer;
+  outline: none;
+}
+
+/* Auto-hide controls */
+.vl-controls {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  padding: 12px 16px 8px;
+  background: linear-gradient(to top, rgba(0,0,0,0.85), transparent);
+  display: flex; flex-direction: column;
+  gap: 4px;
+  transition: opacity 0.25s, transform 0.25s;
+  z-index: 10;
+}
+.vl-controls.vl-hidden {
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+}
+
+/* Progress bar */
+.vl-progress {
+  position: relative;
+  width: 100%; height: 4px;
+  background: var(--vl-progress-bg);
+  border-radius: 2px;
+  cursor: pointer;
+  transition: height 0.1s;
+}
+.vl-progress:hover { height: 6px; }
+.vl-progress-buffered {
+  position: absolute; left: 0; top: 0; bottom: 0;
+  background: var(--vl-progress-buffered);
+  border-radius: 2px;
+  pointer-events: none;
+}
+.vl-progress-played {
+  position: absolute; left: 0; top: 0; bottom: 0;
+  background: var(--vl-progress-played);
+  border-radius: 2px;
+  pointer-events: none;
+}
+.vl-progress-thumb {
+  position: absolute; top: 50%;
+  width: 12px; height: 12px;
+  background: var(--vl-accent);
+  border-radius: 50%;
+  transform: translate(-50%, -50%) scale(0);
+  pointer-events: none;
+  transition: transform 0.1s;
+}
+.vl-progress:hover .vl-progress-thumb { transform: translate(-50%, -50%) scale(1); }
+
+/* Control bar bottom row */
+.vl-controls-row {
+  display: flex; align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  color: #fff;
+}
+.vl-controls-row > .vl-ctrl-btn { flex-shrink: 0; }
+.vl-seek-step {
+  height: 28px; max-width: 100%; padding: 0 4px; border: 1px solid #ffffff40;
+  border-radius: 4px; background: #252525; color: #fff; font: 12px var(--w-font);
+}
+.vl-seek-step:focus-visible { outline: 2px solid var(--vl-accent); outline-offset: 1px; }
+.vl-ctrl-btn {
+  width: 32px; height: 32px;
+  border: none; border-radius: 4px;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px;
+  transition: background 0.1s;
+}
+.vl-ctrl-btn:hover { background: rgba(255,255,255,0.15); }
+.vl-ctrl-time {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255,255,255,0.85);
+  padding: 0 6px;
+  user-select: none;
+}
+.vl-ctrl-spacer { flex: 1; }
+
+/* Volume */
+.vl-vol-wrap {
+  display: flex; align-items: center;
+  position: relative;
+}
+.vl-vol-wrap:hover .vl-vol-slider {
+  width: 70px; opacity: 1;
+}
+.vl-vol-slider {
+  width: 0; opacity: 0;
+  height: 4px;
+  background: rgba(255,255,255,0.2);
+  border-radius: 2px;
+  cursor: pointer;
+  position: relative;
+  margin-left: 2px;
+  transition: width 0.2s, opacity 0.2s;
+  overflow: hidden;
+}
+.vl-vol-fill {
+  height: 100%;
+  background: #fff;
+  border-radius: 2px;
+}
+
+/* Speed menu */
+.vl-speed-menu {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  right: 0;
+  background: rgba(20,20,20,0.95);
+  border-radius: 6px;
+  border: 1px solid rgba(255,255,255,0.1);
+  padding: 4px;
+  display: flex; flex-direction: column;
+  gap: 1px;
+  min-width: 80px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+}
+.vl-speed-item {
+  padding: 6px 12px;
+  border: none;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+  font-size: 12px;
+  border-radius: 3px;
+  text-align: center;
+}
+.vl-speed-item:hover { background: rgba(255,255,255,0.1); }
+.vl-speed-item.vl-active { color: var(--vl-accent); font-weight: 600; }
+
+/* Center play overlay */
+.vl-center-play {
+  position: absolute;
+  inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  pointer-events: none;
+  z-index: 5;
+}
+.vl-center-play-btn {
+  width: 80px; height: 80px;
+  border-radius: 50%;
+  background: rgba(0,0,0,0.6);
+  border: 2px solid rgba(255,255,255,0.4);
+  color: #fff;
+  font-size: 32px;
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0;
+  transition: opacity 0.2s, transform 0.2s;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.vl-center-play.vl-show .vl-center-play-btn {
+  opacity: 1;
+  transform: scale(1);
+}
+.vl-center-play.vl-hidden-anim .vl-center-play-btn {
+  transform: scale(1.5);
+  opacity: 0;
+}
+
+/* Media error overlay — shown when <video> fails (typically HEVC on
+   WebView2). Centered over the player canvas so the message is impossible
+   to miss but still leaves the controls reachable. */
+.vl-media-error {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 32px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  text-align: center;
+  pointer-events: none;
+}
+.vl-media-error-icon {
+  font-size: 36px;
+  color: #f59e0b;
+}
+.vl-media-error-msg {
+  font-size: 13px;
+  line-height: 1.5;
+  max-width: 480px;
+}
+.vl-media-error-detail {
+  font-size: 12px;
+  line-height: 1.5;
+  max-width: 480px;
+  color: rgba(255, 255, 255, 0.7);
+}
+/* The overlay lets clicks through to the video; its button must not. */
+.vl-media-error-action {
+  pointer-events: auto;
+}
+.vl-media-error-path {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.55);
+  word-break: break-all;
+  max-width: 80%;
+  font-family: var(--w-mono);
+}
+
+/* Back / next overlay buttons */
+.vl-back-btn {
+  position: absolute;
+  top: 12px; left: 12px;
+  z-index: 11;
+  background: rgba(0,0,0,0.6);
+  border: none; border-radius: 6px;
+  color: #fff; cursor: pointer;
+  padding: 6px 12px;
+  font-size: 12px;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.vl-player-wrap:hover .vl-back-btn { opacity: 1; }
+
+/* Empty state */
+.vl-empty {
+  flex: 1;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 16px;
+  color: var(--vl-text-dim);
+}
+.vl-empty-icon { font-size: 56px; opacity: 0.4; }
+.vl-empty-text { font-size: 14px; }
+.vl-open-btn {
+  background: var(--vl-accent);
+  color: var(--w-accent-text);
+  border: none; border-radius: 6px;
+  padding: 10px 24px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.vl-open-btn:hover { background: var(--vl-accent-hover); }
+.vl-open-btn.vl-secondary {
+  background: var(--vl-surface-hover);
+  color: var(--vl-text);
+}
+
+/* Status bar */
+.vl-statusbar {
+  display: flex; align-items: center;
+  gap: 12px; height: 22px;
+  padding: 0 10px;
+  background: var(--vl-toolbar-bg);
+  border-top: 1px solid var(--vl-border);
+  font-size: 11px;
+  color: var(--vl-text-dim);
+  flex-shrink: 0;
+}
+.vl-speed-menu.viewer-popover .vl-speed-item { color: var(--w-text1); font: inherit; border-radius: 4px; }
+.vl-speed-menu.viewer-popover .vl-speed-item:hover { background: var(--w-hover); }
+.vl-speed-menu.viewer-popover .vl-speed-item.vl-active { background: var(--w-sel-bg); color: var(--w-accent); }

@@ -1,0 +1,3 @@
+/* Standalone markdown-lib app only (imported by main.tsx). Not part of the exported styles.css:
+   page-level rules must never leak into an app that composes <MarkdownEditor>. */
+html, body, #root { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; }

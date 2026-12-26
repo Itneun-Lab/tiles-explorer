@@ -1,0 +1,143 @@
+@import "./standard-themes.css";
+/* ============================================================
+   기존 테마 4종 디자인 토큰 (기본/VS Code 신규 4종은 standard-themes.css)
+   다크 2: sumuk 수묵(트루블랙+인주 주홍, 기준·불변) · ink 청자 리파인(먹색+옥, 기본)
+   라이트 2: light 옥빛(옅은 옥회+옥) ·
+             githublight 깃허브 라이트(화이트 캔버스+GitHub 블루)
+
+   - 기존 --w-* 는 각 테마 블록에서 신규 토큰으로 별칭 유지(24 lib 호환)
+   - 스케일/모션/폰트 토큰은 테마 무관 :root
+   - 적용: data-theme="<id>"; dark→ink, (no attr)→ink.
+     폐기된 저장값(graphite·mocha·ash·paper·snow·nord 및 12종 시안 ID)은
+     tiles state/theme.ts 가 가까운 새 테마로 마이그레이션.
+   - 라이트 계열 판별은 light|githublight|classic-light|vscode-light:
+     CSS [data-theme=...] 분기(cmd terminal.css·fe explorer.css·note.css)와
+     TS(cmd isLightTheme·markdown oneDark 게이트)를 항상 함께 확장할 것
+   ============================================================ */
+:root {
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:20px; --sp-6:24px;
+  --r-1:4px; --r-2:6px; --r-3:8px; --r-pill:999px;
+  --t-fast:120ms cubic-bezier(.2,.8,.2,1);
+  --w-radius:6px;
+  /* 폰트 -- 테마 무관, :root 단일 선언. UI 폰트는 사용자가 설정에서 바꾸면
+     documentElement 에 --w-font 인라인 오버라이드로 덮어쓴다(전 lib 전파).
+     [data-theme] 에는 재선언하지 않아 하위 요소에서 가려지지 않음. */
+  --w-font: ui-sans-serif, system-ui, "Segoe UI", "Malgun Gothic", sans-serif;
+  --w-mono: ui-monospace, "Cascadia Code", "Consolas", monospace;
+}
+
+/* ---------- INK -> 청자 리파인 (먹색 + 또렷한 옥빛, 기본) ----------
+   수묵보다 한 단계 밝은 차콜에 아주 옅은 녹회 틴트. 액센트는 고려청자의
+   옥빛 -- 먹 위에 얹은 비색(翡色) 한 점. */
+:root, [data-theme="ink"], [data-theme="dark"] {
+  --app-bg:#111916; --titlebar:#141b18; --tabbar:#18201d;
+  --panel:#202724; --panel-2:#18201d; --panel-3:#2b3730; --field:#151d19;
+  --border:#3b4941; --border-strong:#55675b; --divider:#111916;
+  --fg-1:#e7eee9; --fg-2:#acbcb1; --fg-3:#8d9f92;
+  --accent:#91c5ab; --accent-2:#a7d4be; --on-accent:#13291e;
+  --sel-bg:rgba(145,197,171,.17); --sel-bar:#91c5ab; --sel-fg:#e7f5ec; --focus-ring:#91c5ab; --chip-bg:#18201d;
+  --st-ok:#4ec77a; --st-bad:#f18f86; --st-warn:#e0b24e;
+  --grid-line:#303c34; --grid-head:#18201d; --rownum-bg:#18201d; --cell-sel:rgba(145,197,171,.17);
+  --ic-folder:#c5b27c; --ic-drive:#8ba2b6; --ic-desktop:#6fa8d6; --ic-download:#5fb389;
+  --ic-doc:#7ea0cb; --ic-photo:#c790bb; --ic-music:#d59c79; --ic-video:#cf9170;
+  --ic-xlsx:#5fae7d; --ic-csv:#5fae7d; --ic-exe:#9aa8b4; --ic-zip:#c5b27c; --ic-svg:#b693cb;
+  --ic-txt:#96a5af; --ic-lnk:#7ea0cb; --ic-json:#c5b27c; --ic-req:#96a5af; --ic-ini:#96a5af; --ic-generic:#96a5af;
+  --w-bg:var(--app-bg); --w-titlebar:var(--titlebar); --w-toolbar:var(--tabbar);
+  --w-sidebar:var(--panel-2); --w-content:var(--panel); --w-statusbar:var(--titlebar); --w-field:var(--field);
+  --w-border:var(--border); --w-border-strong:var(--border-strong);
+  --w-text1:var(--fg-1); --w-text2:var(--fg-2); --w-text3:var(--fg-3);
+  --w-accent:var(--accent); --w-accent-text:var(--on-accent);
+  --w-sel-bg:var(--sel-bg); --w-sel-text:var(--sel-fg);
+  --w-hover:rgba(255,255,255,.05);
+  --w-folder:var(--ic-folder); --w-ic-doc:var(--ic-doc); --w-ic-sheet:var(--ic-xlsx);
+  --w-ic-img:var(--ic-photo); --w-ic-video:var(--ic-video); --w-ic-pdf:#f18f86; --w-ic-slide:#cf9170;
+  --w-ok:var(--st-ok); --w-bad:var(--st-bad); --w-danger:var(--st-bad); --w-warn:var(--st-warn);
+  --w-shadow:0 28px 64px -20px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.04);
+}
+
+/* ---------- SUMUK (수묵 -- 진먹 트루블랙 + 주홍 낙관) ----------
+   ink 보다 한층 깊은 트루블랙(수묵화 화면). 본문은 차분한 회백(명암비 ~15:1),
+   액센트는 인주(낙관) 주홍 -- 검은 화선지 위 도장 한 점. [기준 테마 -- 불변] */
+[data-theme="sumuk"] {
+  --app-bg:#0a0a0b; --titlebar:#111113; --tabbar:#0d0d0f;
+  --panel:#141416; --panel-2:#1a1a1d; --panel-3:#222226; --field:#0c0c0e;
+  --border:#26262b; --border-strong:#38383f; --divider:#050506;
+  --fg-1:#e8e8ea; --fg-2:#a3a4aa; --fg-3:#6c6d74;
+  --accent:#c75b50; --accent-2:#d4756a; --on-accent:#fdf2f0;
+  --sel-bg:rgba(199,91,80,.16); --sel-bar:#c75b50; --sel-fg:#f0e6e4; --focus-ring:#c75b50; --chip-bg:#1a1a1d;
+  --st-ok:#4ec77a; --st-bad:#e06a61; --st-warn:#e0b24e;
+  --grid-line:#1e1e22; --grid-head:#1a1a1d; --rownum-bg:#0d0d0f; --cell-sel:rgba(199,91,80,.16);
+  --ic-folder:#c7a96b; --ic-drive:#8ba2b6; --ic-desktop:#6fa8d6; --ic-download:#5fb389;
+  --ic-doc:#7ea0cb; --ic-photo:#c790bb; --ic-music:#d59c79; --ic-video:#cf9170;
+  --ic-xlsx:#5fae7d; --ic-csv:#5fae7d; --ic-exe:#9aa8b4; --ic-zip:#c7a96b; --ic-svg:#b693cb;
+  --ic-txt:#96a5af; --ic-lnk:#7ea0cb; --ic-json:#c7a96b; --ic-req:#96a5af; --ic-ini:#96a5af; --ic-generic:#96a5af;
+  --w-bg:var(--app-bg); --w-titlebar:var(--titlebar); --w-toolbar:var(--tabbar);
+  --w-sidebar:var(--panel-2); --w-content:var(--panel); --w-statusbar:var(--titlebar); --w-field:var(--field);
+  --w-border:var(--border); --w-border-strong:var(--border-strong);
+  --w-text1:var(--fg-1); --w-text2:var(--fg-2); --w-text3:var(--fg-3);
+  --w-accent:var(--accent); --w-accent-text:var(--on-accent);
+  --w-sel-bg:var(--sel-bg); --w-sel-text:var(--sel-fg);
+  --w-hover:rgba(255,255,255,.05);
+  --w-folder:var(--ic-folder); --w-ic-doc:var(--ic-doc); --w-ic-sheet:var(--ic-xlsx);
+  --w-ic-img:var(--ic-photo); --w-ic-video:var(--ic-video); --w-ic-pdf:#e06a61; --w-ic-slide:#cf9170;
+  --w-ok:var(--st-ok); --w-bad:var(--st-bad); --w-danger:var(--st-bad); --w-warn:var(--st-warn);
+  --w-shadow:0 28px 64px -20px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.05);
+}
+
+/* ---------- LIGHT -> 옥빛 (옅은 옥회 + 옥) ----------
+   청자(ink)의 라이트 미러. 아주 옅은 녹회 표면에 깊은 옥빛 액센트 --
+   옅은 비색 자기의 인상. */
+[data-theme="light"] {
+  --app-bg:#e6eae7; --titlebar:#edf0ed; --tabbar:#e0e5e1;
+  --panel:#f2f5f2; --panel-2:#e8ece8; --panel-3:#dde3de; --field:#fbfdfb;
+  --border:#d1d8d2; --border-strong:#b8c2ba; --divider:#d1d8d2;
+  --fg-1:#1e2420; --fg-2:#525b54; --fg-3:#7f8a82;
+  --accent:#3e8e70; --accent-2:#347a5f; --on-accent:#f2faf6;
+  --sel-bg:rgba(62,142,112,.13); --sel-bar:#3e8e70; --sel-fg:#1d4a39; --focus-ring:#3e8e70; --chip-bg:#e8ece8;
+  --st-ok:#2e9e5f; --st-bad:#cc4a42; --st-warn:#c2922e;
+  --grid-line:#dbe1dc; --grid-head:#e8ece8; --rownum-bg:#ebefec; --cell-sel:rgba(62,142,112,.13);
+  --ic-folder:#c79a3e; --ic-drive:#5f7d99; --ic-desktop:#3f86c4; --ic-download:#3f9e6e;
+  --ic-doc:#3f86c4; --ic-photo:#b25aa0; --ic-music:#c47a4f; --ic-video:#b2724f;
+  --ic-xlsx:#2e9e5f; --ic-csv:#2e9e5f; --ic-exe:#6e7a86; --ic-zip:#c79a3e; --ic-svg:#9a5fc4;
+  --ic-txt:#6e7a86; --ic-lnk:#3f86c4; --ic-json:#c2922e; --ic-req:#6e7a86; --ic-ini:#6e7a86; --ic-generic:#6e7a86;
+  --w-bg:var(--app-bg); --w-titlebar:var(--titlebar); --w-toolbar:var(--tabbar);
+  --w-sidebar:var(--panel-2); --w-content:var(--panel); --w-statusbar:var(--titlebar); --w-field:var(--field);
+  --w-border:var(--border); --w-border-strong:var(--border-strong);
+  --w-text1:var(--fg-1); --w-text2:var(--fg-2); --w-text3:var(--fg-3);
+  --w-accent:var(--accent); --w-accent-text:var(--on-accent);
+  --w-sel-bg:var(--sel-bg); --w-sel-text:var(--sel-fg);
+  --w-hover:rgba(0,0,0,.05);
+  --w-folder:var(--ic-folder); --w-ic-doc:var(--ic-doc); --w-ic-sheet:var(--ic-xlsx);
+  --w-ic-img:var(--ic-photo); --w-ic-video:var(--ic-video); --w-ic-pdf:#cc4a42; --w-ic-slide:#b2724f;
+  --w-ok:var(--st-ok); --w-bad:var(--st-bad); --w-danger:#b91c1c; --w-warn:var(--st-warn);
+  --w-shadow:0 24px 60px -18px rgba(30,45,35,.30),0 0 0 1px rgba(0,0,0,.05);
+}
+
+/* ---------- GITHUBLIGHT 깃허브 라이트 (GitHub Light) ----------
+   가장 익숙한 웹 라이트. 화이트/캔버스 표면 + GitHub 블루, 원작
+   fg·success·danger·attention 그대로. */
+[data-theme="githublight"] {
+  --app-bg:#eaedf1; --titlebar:#f4f6f8; --tabbar:#e4e8ec;
+  --panel:#f9fafb; --panel-2:#eff2f5; --panel-3:#e3e8ed; --field:#ffffff;
+  --border:#d0d7de; --border-strong:#afb8c1; --divider:#d0d7de;
+  --fg-1:#1f2328; --fg-2:#57606a; --fg-3:#848d97;
+  --accent:#0969da; --accent-2:#0757b3; --on-accent:#f2f8ff;
+  --sel-bg:rgba(9,105,218,.12); --sel-bar:#0969da; --sel-fg:#0a3a77; --focus-ring:#0969da; --chip-bg:#eff2f5;
+  --st-ok:#1a7f37; --st-bad:#cf222e; --st-warn:#9a6700;
+  --grid-line:#e2e7ec; --grid-head:#eff2f5; --rownum-bg:#eef1f4; --cell-sel:rgba(9,105,218,.12);
+  --ic-folder:#c79a3e; --ic-drive:#5f7d99; --ic-desktop:#3f86c4; --ic-download:#3f9e6e;
+  --ic-doc:#3f86c4; --ic-photo:#b25aa0; --ic-music:#c47a4f; --ic-video:#b2724f;
+  --ic-xlsx:#2e9e5f; --ic-csv:#2e9e5f; --ic-exe:#6e7a86; --ic-zip:#c79a3e; --ic-svg:#9a5fc4;
+  --ic-txt:#6e7a86; --ic-lnk:#3f86c4; --ic-json:#c2922e; --ic-req:#6e7a86; --ic-ini:#6e7a86; --ic-generic:#6e7a86;
+  --w-bg:var(--app-bg); --w-titlebar:var(--titlebar); --w-toolbar:var(--tabbar);
+  --w-sidebar:var(--panel-2); --w-content:var(--panel); --w-statusbar:var(--titlebar); --w-field:var(--field);
+  --w-border:var(--border); --w-border-strong:var(--border-strong);
+  --w-text1:var(--fg-1); --w-text2:var(--fg-2); --w-text3:var(--fg-3);
+  --w-accent:var(--accent); --w-accent-text:var(--on-accent);
+  --w-sel-bg:var(--sel-bg); --w-sel-text:var(--sel-fg);
+  --w-hover:rgba(30,35,45,.05);
+  --w-folder:var(--ic-folder); --w-ic-doc:var(--ic-doc); --w-ic-sheet:var(--ic-xlsx);
+  --w-ic-img:var(--ic-photo); --w-ic-video:var(--ic-video); --w-ic-pdf:#cf222e; --w-ic-slide:#bc4c00;
+  --w-ok:var(--st-ok); --w-bad:var(--st-bad); --w-danger:var(--st-bad); --w-warn:var(--st-warn);
+  --w-shadow:0 24px 60px -18px rgba(25,30,40,.22),0 0 0 1px rgba(0,0,0,.05);
+}

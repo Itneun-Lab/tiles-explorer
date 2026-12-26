@@ -1,0 +1,3 @@
+# Left over from the FFmpeg sidecar the app no longer bundles (2026-12-15). The binary is too large for git;
+# a copy on a development PC stays untracked. Nothing references it any more.
+ffmpeg-*.exe

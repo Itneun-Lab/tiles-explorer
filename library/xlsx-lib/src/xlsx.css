@@ -1,0 +1,204 @@
+@import "./inkgreen-theme.css";
+/* XLSX viewer — Excel-ish grid. Single-pixel borders + sticky header row +
+   sheet tabs at the bottom. Designed to drop into a host pane with
+   `viewerMode={true}`. */
+
+/* Sizes below are given as whole boxes (cells are placed by pixel), whatever the host page uses. */
+.xl-root, .xl-root * { box-sizing: border-box; }
+.xl-root {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: var(--w-content);
+  color: var(--w-text1);
+  font-family: var(--w-mono);
+  font-size: 12px;
+  overflow: hidden;
+}
+
+.xl-titlebar {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  font-size: 12px;
+  background: var(--w-bg);
+  border-bottom: 1px solid var(--w-border);
+  flex-shrink: 0;
+}
+
+.xl-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.xl-loading,
+.xl-error,
+.xl-empty {
+  padding: 16px;
+  color: var(--w-text2);
+  text-align: center;
+  font-family: inherit;
+}
+.xl-error { color: var(--w-danger, #dc2626); }
+
+.xl-grid-scroll {
+  flex: 1;
+  overflow: auto;
+  background: var(--w-titlebar);
+  position: relative;
+  scrollbar-width: thin;
+  scrollbar-color: var(--w-border-strong) transparent;
+}
+/* Themed scrollbars — consistent with the rest of the apps */
+.xl-grid-scroll::-webkit-scrollbar { width: 10px; height: 10px; }
+.xl-grid-scroll::-webkit-scrollbar-track { background: transparent; }
+.xl-grid-scroll::-webkit-scrollbar-thumb {
+  background: var(--w-border-strong);
+  border-radius: 5px;
+  border: 2px solid var(--w-titlebar);
+}
+.xl-grid-scroll::-webkit-scrollbar-thumb:hover { background: var(--w-text3); }
+.xl-grid-scroll::-webkit-scrollbar-corner { background: transparent; }
+.xl-tabs { scrollbar-width: thin; scrollbar-color: var(--w-border-strong) transparent; }
+.xl-tabs::-webkit-scrollbar { height: 6px; }
+.xl-tabs::-webkit-scrollbar-thumb { background: var(--w-border-strong); border-radius: 3px; }
+.xl-tabs::-webkit-scrollbar-thumb:hover { background: var(--w-text3); }
+
+.xl-header-row {
+  /* height is set via inline style (22px); columns are absolutely positioned
+     children. The sticky + z-index keeps the header visible while scrolling. */
+  position: sticky;
+  top: 0;
+  background: var(--w-toolbar);
+  border-bottom: 1px solid var(--w-border-strong);
+  z-index: 2;
+  font-weight: 500;
+}
+.xl-corner {
+  flex-shrink: 0;
+  position: sticky;
+  left: 0;
+  /* An empty box has no height of its own; without this the column letters show through
+     the corner when the sheet is scrolled sideways. */
+  height: 100%;
+  background: var(--w-toolbar);
+  border-right: 1px solid var(--w-border-strong);
+  z-index: 3;
+}
+.xl-col-head {
+  /* Absolutely positioned by the column virtualizer — no flex-shrink needed. */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--w-text2);
+  border-right: 1px solid var(--w-border);
+  font-size: 11px;
+  user-select: none;
+}
+
+.xl-rows {
+  /* Total area provided inline via `style` (virtualizer's getTotalSize +
+     calculated width). Each .xl-row is absolutely positioned by the
+     virtualizer's translate offsets. */
+}
+
+.xl-row {
+  /* Row div is absolutely positioned by the row virtualizer. Cells within
+     are absolutely positioned by the column virtualizer. The row-head is
+     still sticky via its own rule below. */
+  position: relative;
+  /* The row is as wide as the sheet and lies over the merged-cell layer; only its own
+     cells take the pointer, so a merged cell under it still gets hover and its tooltip. */
+  pointer-events: none;
+}
+.xl-row > * { pointer-events: auto; }
+.xl-row:hover .xl-row-head { background: var(--w-field); }
+.xl-row-head {
+  flex-shrink: 0;
+  position: sticky;
+  left: 0;
+  /* Fill the row: the number box must cover what scrolls under it. */
+  height: 100%;
+  background: var(--w-toolbar);
+  border-right: 1px solid var(--w-border);
+  border-bottom: 1px solid var(--w-border);
+  color: var(--w-text2);
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  z-index: 1;
+}
+.xl-cell {
+  /* Placed by the column virtualizer (left / width inline). A block box with one line of text,
+     so that clipped text ends in an ellipsis; `pre` keeps leading spaces as Excel shows them. */
+  position: absolute;
+  top: 0;
+  height: 100%;
+  padding: 0 6px;
+  line-height: 23px;
+  border-right: 1px solid var(--w-border);
+  border-bottom: 1px solid var(--w-border);
+  overflow: hidden;
+  white-space: pre;
+  text-overflow: ellipsis;
+  color: var(--w-text2);
+}
+.xl-cell:hover { background: var(--w-hover); }
+/* Excel's default alignment by value type: numbers and dates right, TRUE/FALSE and errors centred. */
+.xl-cell.xl-right { text-align: right; }
+.xl-cell.xl-center { text-align: center; }
+/* A merged area is one cell laid under the rows (top / height inline); its text sits in the middle. */
+.xl-cell.xl-merged {
+  display: flex;
+  align-items: center;
+  line-height: normal;
+}
+.xl-merged > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: pre;
+  text-overflow: ellipsis;
+}
+
+/* Sheet tabs at the bottom — like Excel */
+.xl-tabs {
+  display: flex;
+  gap: 1px;
+  padding: 4px 6px;
+  background: var(--w-bg);
+  border-top: 1px solid var(--w-border);
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+.xl-tab {
+  background: var(--w-toolbar);
+  color: var(--w-text2);
+  border: 1px solid var(--w-border);
+  border-bottom: none;
+  border-radius: 3px 3px 0 0;
+  padding: 4px 12px;
+  font-size: 11px;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* Keep each name readable: with many sheets the bar scrolls instead of squeezing the tabs. */
+  flex-shrink: 0;
+}
+.xl-tab:hover { background: var(--w-border); color: var(--w-text2); }
+.xl-tab.xl-active {
+  background: var(--w-content);
+  color: var(--w-accent);
+  border-color: var(--w-accent);
+  border-bottom-color: var(--w-content);
+}
+
+.xl-viewer-mode .xl-titlebar { display: none; }

@@ -1,0 +1,163 @@
+/* Integrated app only. Legacy theme IDs and storage keys intentionally survive. */
+.app-shell[data-theme="ink"], .app-shell [data-theme="ink"],
+[data-ui-version="2"] [data-theme="ink"] {
+  --app-bg:#181b20; --titlebar:#20242b; --tabbar:#23272e;
+  --panel:#1d2127; --panel-2:#20242b; --panel-3:#2c323c; --field:#181c22;
+  --border:#363d48; --border-strong:#495362; --divider:#303741;
+  --fg-1:#e8ecf2; --fg-2:#b4bfce; --fg-3:#929faf;
+  --accent:#78a7ff; --accent-2:#9dbfff; --on-accent:#122341;
+  --sel-bg:rgba(120,167,255,.18); --sel-bar:#78a7ff; --sel-fg:#e5efff; --focus-ring:#78a7ff;
+  --grid-head:#23272e; --grid-line:#363d48; --rownum-bg:#20242b;
+  --ic-folder:#dfbd6e; --ic-drive:#95abc4;
+  --w-hover:rgba(255,255,255,.055);
+}
+.app-shell[data-theme="githublight"], .app-shell [data-theme="githublight"],
+[data-ui-version="2"] [data-theme="githublight"] {
+  --app-bg:#eef0f4; --titlebar:#f5f6f8; --tabbar:#f4f5f7;
+  --panel:#ffffff; --panel-2:#f5f6f8; --panel-3:#e8ecf2; --field:#ffffff;
+  --border:#dce1e9; --border-strong:#b6c0ce; --divider:#dce1e9;
+  --fg-1:#222733; --fg-2:#566173; --fg-3:#687486;
+  --accent:#356ae6; --accent-2:#2857c6; --on-accent:#ffffff;
+  --sel-bg:rgba(53,106,230,.12); --sel-bar:#356ae6; --sel-fg:#204693; --focus-ring:#356ae6;
+  --grid-head:#f5f6f8; --grid-line:#e2e6ed; --rownum-bg:#f5f6f8;
+  --ic-folder:#b67a18; --ic-drive:#56738f;
+  --w-hover:rgba(34,39,51,.045);
+}
+/* Redeclare aliases at each themed boundary so nested library roots and portals
+   resolve against the new local tokens, rather than inheriting computed v1 aliases. */
+.app-shell, .app-shell [data-theme], [data-ui-version="2"] [data-theme] {
+  --w-bg:var(--app-bg); --w-titlebar:var(--titlebar); --w-toolbar:var(--tabbar);
+  --w-sidebar:var(--panel-2); --w-content:var(--panel); --w-statusbar:var(--titlebar); --w-field:var(--field);
+  --w-border:var(--border); --w-border-strong:var(--border-strong);
+  --w-text1:var(--fg-1); --w-text2:var(--fg-2); --w-text3:var(--fg-3);
+  --w-accent:var(--accent); --w-accent-text:var(--on-accent); --w-sel-bg:var(--sel-bg); --w-sel-text:var(--sel-fg);
+  --w-folder:var(--ic-folder);
+}
+.app-shell .titlebar { height:36px; flex-basis:36px; padding:0 6px 0 12px; gap:12px; }
+.app-shell .titlebar .app-name { display:flex; align-items:center; gap:8px; font-size:13px; font-weight:600; color:var(--w-text1); white-space:nowrap; letter-spacing:0; }
+.app-shell .app-brand-mark { flex-shrink:0; color:var(--w-accent); }
+.app-shell .app-version-label { color:var(--w-text3); font-size:10px; font-weight:500; }
+.app-shell .titlebar .win-btn { height:28px; width:32px; border:0; background:transparent; padding:0; font:inherit; }
+.app-shell .titlebar .win-btn:hover { background:var(--w-hover); }
+.app-shell .titlebar .win-btn.close:hover { background:#c42b1c; color:#fff; }
+.app-shell .title-command-search { display:flex; align-items:center; gap:9px; width:clamp(190px,29vw,440px); min-width:0; height:26px; padding:0 10px; border:1px solid var(--w-border); border-radius:5px; background:var(--w-field); color:var(--w-text2); font:12px var(--w-font); cursor:pointer; }
+.app-shell .title-command-search kbd { margin-left:auto; color:var(--w-text3); font:10px var(--w-font); white-space:nowrap; }
+.app-shell .title-command-search:hover { border-color:var(--w-border-strong); color:var(--w-text1); }
+.app-shell .tab-bar-vertical { width:clamp(160px,13vw,200px); flex-basis:clamp(160px,13vw,200px); padding:8px 6px; gap:6px; background:var(--w-sidebar); }
+.app-shell .workspace-rail-header { flex:0 0 30px; display:flex; align-items:center; justify-content:space-between; gap:6px; padding:0 4px 0 6px; font-size:12px; font-weight:600; color:var(--w-text2); }
+.app-shell .workspace-add { width:26px; height:26px; border:0; border-radius:4px; color:var(--w-text2); background:transparent; font-size:22px; cursor:pointer; }
+.app-shell .workspace-add:hover { background:var(--w-hover); color:var(--w-text1); }
+.app-shell .tab-file-icon { flex:0 0 16px; color:var(--w-text2); }
+.app-shell .tab-bar-horizontal .tab-file-icon { display:none; }
+.app-shell .tab-bar-vertical .tab-item { height:28px; flex-basis:28px; gap:7px; color:var(--w-text2); }
+/* Compact rail: tabs sit 32px apart (was 44px). Drop boundaries stay as thin hit strips. */
+.app-shell .tab-bar-vertical .tab-strip { gap:0; }
+.app-shell .tab-bar-vertical .tab-drop-boundary:not(.tab-drop-end) { flex:0 0 4px; min-height:4px; }
+.app-shell .tab-bar-vertical .tab-drop-boundary[data-drop]:not(.tab-drop-end)::after { inset:1px 2px; }
+.app-shell .tab-bar-vertical .tab-group-children { gap:0; }
+.app-shell .tab-bar-horizontal { height:32px; flex-basis:32px; padding-top:3px; }
+.app-shell .tab-bar-horizontal .tab-item { height:29px; }
+.app-shell .tab-bar-vertical .tab-item.active { background:var(--w-sel-bg); border-color:transparent; color:var(--w-sel-text); box-shadow:inset 3px 0 var(--w-accent); }
+.app-shell .tab-bar-vertical .tab-group { background:transparent; padding:0; gap:0; }
+.app-shell .tab-bar-vertical .tab-group-header { border-color:transparent; height:auto; min-height:28px; padding:0; }
+.app-shell .tab-bar-vertical .tab-group.contains-active > .tab-group-header { border-color:transparent; }
+.app-shell .tab-bar-vertical .tab-group-toggle { gap:5px; overflow:hidden; color:var(--w-text2); font-size:12px; font-weight:600; }
+.app-shell .tab-bar-vertical .tab-group-folder { color:var(--w-text2); }
+.app-shell .tab-bar-vertical .tab-group-children { margin:2px 0 3px 18px; padding-left:12px; border-left:1px solid var(--w-border); }
+/* Colored groups keep their hue in the rail; uncolored (legacy) groups stay neutral. */
+.app-shell .tab-bar-vertical .tab-group[data-color] .tab-group-folder { color:var(--tab-group-color); }
+.app-shell .tab-bar-vertical .tab-group[data-color] > .tab-group-children { border-left-color:color-mix(in srgb, var(--tab-group-color) 55%, var(--w-border)); }
+/* Header actions (color, rename, ungroup) appear on hover or keyboard focus; the stripe already shows the color. */
+.app-shell .tab-bar-vertical .tab-group-color, .app-shell .tab-bar-vertical .tab-group-rename, .app-shell .tab-bar-vertical .tab-group-remove { flex-basis:18px; opacity:0; }
+.app-shell .tab-group-header:hover :is(.tab-group-color, .tab-group-rename, .tab-group-remove),
+.app-shell .tab-group-header:focus-within :is(.tab-group-color, .tab-group-rename, .tab-group-remove) { opacity:1; }
+.app-shell .workspace-rail-toggle { display:flex; align-items:center; gap:8px; flex:0 0 30px; padding:0 8px; border:0; border-top:1px solid var(--w-border); background:transparent; color:var(--w-text2); font:12px var(--w-font); cursor:pointer; }
+.app-shell .workspace-rail-toggle:hover { color:var(--w-text1); background:var(--w-hover); }
+.app-shell .workspace-rail-toggle span { white-space:nowrap; }
+/* Collapsed rail: only a thin edge strip stays (Arc/Edge "hidden sidebar"). Hover, drag-over or
+   the keyboard handle slides the full list over the workspace; panes never move. */
+.app-shell .tab-rail-dock { position:relative; z-index:40; flex:0 0 16px; width:16px; background:var(--w-sidebar); border-right:1px solid var(--w-border); }
+.app-shell .tab-rail-handle { position:absolute; inset:0; width:100%; padding:0; border:0; background:transparent; cursor:pointer; }
+.app-shell .tab-rail-handle::before { content:''; position:absolute; left:6px; top:50%; width:4px; height:36px; margin-top:-18px; border-radius:3px; background:var(--w-text3); opacity:.5; transition:opacity .15s, height .15s, margin-top .15s, background .15s; }
+.app-shell .tab-rail-dock:hover .tab-rail-handle::before, .app-shell .tab-rail-handle:focus-visible::before { opacity:1; height:52px; margin-top:-26px; background:var(--w-accent); }
+.app-shell .tab-rail-handle:focus-visible { outline:2px solid var(--w-accent); outline-offset:-2px; }
+.app-shell .tab-rail-dock > .tab-bar.tab-rail-collapsed { position:absolute; left:0; top:0; bottom:0; width:clamp(180px,14vw,220px); flex-basis:auto;
+  transform:translateX(calc(-100% - 12px)); visibility:hidden; transition:transform .16s ease, visibility 0s linear .16s; }
+.app-shell .tab-rail-dock[data-peek] > .tab-bar.tab-rail-collapsed { transform:none; visibility:visible; transition:transform .16s ease;
+  border-right:1px solid var(--w-border); box-shadow:0 10px 32px rgba(0,0,0,.28), 0 2px 8px rgba(0,0,0,.14); }
+@media (prefers-reduced-motion: reduce) { .app-shell .tab-rail-dock > .tab-bar.tab-rail-collapsed { transition:none; } }
+.app-shell .grid-area { gap:5px; padding:5px; background:var(--w-bg); }
+.app-shell .grid-area .pane-cell { border:1px solid var(--w-border); border-radius:6px; box-shadow:none; }
+.app-shell .grid-area .pane-folder { display:flex; flex-direction:column; container-type:size; container-name:workspace-folder; }
+.app-shell .pane-folder > .fe-root { height:auto; }
+/* The focused pane: its own 1px border turns accent, one even line on every kind of pane. A border sits outside the
+   content, so nothing in the pane can paint over it. An inset outline (and a 2px top bar) used to be drawn instead:
+   the explorer's raised address bar and toolbar (z-index 6/7) and a terminal's quickbar covered parts of them, so a
+   folder pane's frame came out 1px at those rows, 2px beside the tree and 3px along the top. */
+.app-shell .grid-area .pane-cell:focus-within { border-color:var(--w-accent); }
+/* The list's keyboard frame keeps 1px clear of the pane frame, so the two never merge into a thicker edge. */
+.app-shell .pane-cell .fe-file-list:focus-visible { outline-offset:-2px; }
+.app-shell .fe-root { --fe-base:var(--w-content); --fe-bg:var(--w-content); --fe-surface:var(--w-toolbar); --fe-header-bg:var(--w-toolbar); --fe-address-bg:var(--w-toolbar); --fe-status-bg:var(--w-toolbar); --fe-input-bg:var(--w-field); }
+.app-shell .fe-tree-panel { background:var(--w-sidebar); border-right:0; }
+.app-shell .fe-splitter { width:3px; }
+.app-shell .fe-tree-panel { max-width:max(120px, calc(100% - 220px)); }
+.app-shell .fe-tree-panel:focus-within { box-shadow:none; }
+.app-shell .fe-tree-node:focus-visible { outline:1px solid var(--w-accent); outline-offset:-1px; }
+.app-shell .fe-list-header { background:var(--w-toolbar); }
+.app-shell .fe-list-panel { min-width:0; }
+.app-shell .fe-file-list { container-type:inline-size; container-name:workspace-files; }
+@container workspace-files (max-width:640px) {
+  .app-shell .fe-col-type { display:none; }
+}
+@container workspace-files (max-width:480px) {
+  .app-shell .fe-col-date { display:none; }
+}
+@container workspace-files (max-width:270px) {
+  .app-shell .fe-col-size { display:none; }
+}
+.app-shell .fe-toolbar { background:var(--w-toolbar); }
+.app-shell .fe-address-bar { padding:3px 6px; }
+.app-shell .view-titlebar { background:var(--w-toolbar); }
+.app-shell .folder-pane-header { display:flex; align-items:center; gap:7px; flex:0 0 30px; min-width:0; padding:0 6px 0 10px; border-bottom:1px solid var(--w-border); background:var(--w-toolbar); color:var(--w-text1); font-size:12px; font-weight:600; }
+.app-shell .folder-pane-header > svg { color:var(--w-text2); flex-shrink:0; }
+.app-shell .folder-pane-title { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.app-shell .folder-pane-header .fe-nav-btn { width:24px; height:24px; }
+@container workspace-folder (max-height:280px) {
+  .app-shell .folder-pane-header { flex-basis:26px; }
+  .app-shell .fe-toolbar { row-gap:4px; }
+}
+@media (max-width:900px) {
+  .app-shell .title-command-search { width:160px; }
+  .app-shell .title-command-search kbd { display:none; }
+  .app-shell .titlebar .app-name { font-size:12px; }
+}
+@media (max-width:720px) {
+  .app-shell .title-command-search { width:28px; padding:0; justify-content:center; flex-shrink:0; }
+  .app-shell .title-command-search span, .app-shell .app-version-label { display:none; }
+}
+
+/* ── Tab menus & group controls: one visual language ──────────────────────
+   Menu items, split choices, swatches and the group header's buttons share the
+   same radius (4px), heights and selected state (accent tint + accent border). */
+.app-shell .tab-ctx-icon-item { display:flex; align-items:center; gap:9px; }
+.app-shell .tab-ctx-icon-item svg { flex:0 0 15px; color:var(--w-text2); }
+.app-shell .tab-ctx-splits { display:grid; grid-template-columns:repeat(4, 1fr); gap:4px; padding:0 6px 4px; }
+.app-shell .tab-ctx-split { height:28px; padding:0; border:1px solid var(--w-border); border-radius:4px; background:transparent; color:var(--w-text1); font:12px var(--w-font); font-variant-numeric:tabular-nums; }
+.app-shell .tab-ctx-split:hover:not(:disabled) { background:var(--w-toolbar); border-color:var(--w-border-strong); }
+.app-shell .tab-ctx-split[aria-pressed="true"] { opacity:1; border-color:var(--w-accent); background:color-mix(in srgb, var(--w-accent) 16%, transparent); color:var(--w-text1); font-weight:600; }
+/* Swatches: same size, spacing and selected ring in the menu and in the header picker (4 × 2). */
+.app-shell :is(.tab-ctx-swatches, .tab-group-colors) { display:grid; grid-template-columns:repeat(4, 18px); gap:8px; justify-content:start; }
+.app-shell .tab-ctx-swatches { padding:4px 10px 6px; }
+.app-shell .tab-bar-vertical .tab-group-colors { order:1; flex-basis:100%; padding:6px 0 6px 28px; }
+.app-shell .tab-group-swatch { width:18px; height:18px; flex:0 0 18px; border:1px solid color-mix(in srgb, var(--w-text1) 18%, transparent); box-shadow:none; }
+.app-shell .tab-group-swatch:hover { transform:scale(1.1); }
+.app-shell .tab-group-swatch[aria-pressed="true"] { box-shadow:none; outline:2px solid var(--w-text1); outline-offset:2px; }
+.app-shell .tab-group-swatch:focus-visible { outline:2px solid var(--w-accent); outline-offset:2px; }
+/* Group header actions: three equal 20px icon buttons. */
+.app-shell :is(.tab-group-color, .tab-group-rename, .tab-group-remove) { display:grid; place-items:center; flex:0 0 20px; width:20px; height:20px; padding:0; border:0; border-radius:4px; background:transparent; color:var(--w-text3); }
+.app-shell :is(.tab-group-color, .tab-group-rename, .tab-group-remove):hover,
+.app-shell .tab-group-color[aria-expanded="true"] { color:var(--w-text1); background:var(--w-hover); }
+.app-shell .tab-bar-vertical :is(.tab-group-color, .tab-group-rename, .tab-group-remove) { flex-basis:20px; }
+/* Bottom of the rail: recently closed tabs (settings moved to the title bar). */
+.app-shell .tab-bar-vertical .recent-btn { height:30px; border:1px solid var(--w-border); border-radius:4px; background:transparent; color:var(--w-text2); }
+.app-shell .tab-bar-vertical .recent-btn:hover:not(:disabled) { background:var(--w-hover); color:var(--w-text1); }

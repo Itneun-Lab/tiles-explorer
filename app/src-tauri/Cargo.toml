@@ -1,0 +1,53 @@
+[package]
+name = "tiles-explorer"
+version = "0.1.0"
+description = "Composition app built from tauri-lab/library"
+authors = ["you"]
+edition = "2021"
+
+[lib]
+name = "tiles_explorer_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["protocol-asset", "tray-icon"] }
+tauri-plugin-opener = "2"
+tauri-plugin-dialog = "2"
+# A second launch brings back the window hidden in the tray instead of starting another copy.
+tauri-plugin-single-instance = "2"
+fe = { package = "file-explorer-lib", path = "../../library/file-explorer-lib/src-tauri" }
+cm = { package = "cmd-lib", path = "../../library/cmd-lib/src-tauri" }
+ph = { package = "photo-lib", path = "../../library/photo-lib/src-tauri" }
+vd = { package = "video-lib", path = "../../library/video-lib/src-tauri" }
+media-core = { path = "../../library/media-core" }
+md = { package = "markdown-lib", path = "../../library/markdown-lib/src-tauri" }
+ar = { package = "archive-lib", path = "../../library/archive-lib/src-tauri" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# asset_protocol.rs (Tauri's asset handler, run off the window thread) — the versions Tauri uses.
+http-range = "0.1"
+percent-encoding = "2"
+# PNG for metafile pictures (EMF/WMF) drawn with GDI for the document viewers.
+png = "0.17"
+
+[target.'cfg(windows)'.dependencies]
+# Same versions file-explorer-lib uses, to reach WebView2 settings via with_webview.
+webview2-com = "0.38.2"
+windows-core = "0.61"
+windows = { version = "0.58", features = [
+    "Win32_Foundation",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_Graphics_Gdi",
+    "Win32_System_DataExchange",
+    "Win32_System_SystemInformation",
+    # src/update: HTTPS with the system proxy, SHA-256, the install entry, administrator check, running copies.
+    "Win32_Networking_WinHttp",
+    "Win32_Security",
+    "Win32_Security_Cryptography",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+    "Win32_System_Diagnostics_ToolHelp",
+] }

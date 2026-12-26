@@ -1,0 +1,207 @@
+# Windows 설치 파일 두 개(전체·업데이트용)를 빌드하고 설치·실행·덮어 설치·제거까지 확인한다.
+# 개발 저장소에서는 빌드와 확인만 하고, Release는 공개 저장소의 v* 태그에서만 만든다.
+# 코드 서명은 하지 않고 비밀 값도 쓰지 않는다.
+name: Windows installer
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+    # workflow_dispatch는 기본 브랜치에 이 파일이 있어야 한다. 그 전에는 이 브랜치에 올려 예행한다(게시 안 함).
+    branches: ['ci/release-check']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 150
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      # 러너의 TEMP는 짧은 이름(RUNNER~1)이라 경로를 비교하는 시험이 틀어진다.
+      - name: Use a long TEMP path
+        shell: pwsh
+        run: |
+          "TEMP=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
+          "TMP=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # app/src-tauri/tauri.conf.json이 버전의 원본이다. 태그로 실행했으면 태그가 같아야 한다.
+      - name: Check version
+        id: version
+        shell: pwsh
+        run: |
+          $version = (Get-Content app/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid version: $version" }
+          if ($env:GITHUB_REF -like 'refs/tags/*' -and $env:GITHUB_REF -cne "refs/tags/v$version") {
+            throw "Tag $env:GITHUB_REF does not match tauri.conf.json version $version"
+          }
+          "VERSION=$version" >> $env:GITHUB_ENV
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            app/package-lock.json
+            library/*/package-lock.json
+
+      - name: Use stable Rust
+        shell: pwsh
+        run: |
+          rustup toolchain install stable --profile minimal
+          if ($LASTEXITCODE) { throw 'rustup toolchain install failed' }
+          rustup default stable
+          rustc --version
+
+      - name: Cache cargo
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            app/src-tauri/target
+            library/file-explorer-lib/src-tauri/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('app/src-tauri/Cargo.lock', 'library/file-explorer-lib/src-tauri/Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-
+
+      - name: Install locked dependencies
+        timeout-minutes: 30
+        run: npm run setup
+
+      - name: Verify
+        timeout-minutes: 60
+        run: npm run verify
+
+      # --version과 --no-open이 없으면 버전을 물어보고 탐색기 창을 연다.
+      - name: Build installers
+        timeout-minutes: 60
+        shell: pwsh
+        run: node scripts/release.mjs --version $env:VERSION --no-open
+
+      - name: Install, launch, update and uninstall
+        timeout-minutes: 20
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = (Resolve-Path "release/tiles-explorer_${env:VERSION}_x64-setup.exe").Path
+          $update = (Resolve-Path "release/tiles-explorer_${env:VERSION}_x64-update.exe").Path
+          foreach ($file in $setup, $update) {
+            $fields = (Get-Content "$file.sha256" -Raw).Trim() -split '\s+'
+            if ((Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant() -cne $fields[0]) { throw ".sha256 does not match $file" }
+            if ($fields[1] -cne (Split-Path $file -Leaf)) { throw ".sha256 names another file: $($fields[1])" }
+          }
+
+          $dir = Join-Path $env:LOCALAPPDATA 'tiles-explorer'
+          $exe = Join-Path $dir 'tiles-explorer.exe'
+          $uninstaller = Join-Path $dir 'uninstall.exe'
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\tiles-explorer'
+
+          function Stop-InstalledApp {
+            Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith("$dir\", [StringComparison]::OrdinalIgnoreCase) } |
+              ForEach-Object { $_.Kill($true); $null = $_.WaitForExit(30000) }
+          }
+
+          # Start-Process -Wait는 설치 프로그램이 남긴 자식 프로세스까지 기다리므로 쓰지 않는다.
+          function Invoke-Installer([string]$File, [string[]]$Arguments) {
+            Stop-InstalledApp
+            $p = Start-Process $File -ArgumentList $Arguments -PassThru
+            $null = $p.Handle
+            if (-not $p.WaitForExit(600000)) { $p.Kill($true); throw "$File did not finish" }
+            if ($p.ExitCode -ne 0) { throw "$File exit $($p.ExitCode)" }
+          }
+
+          function Test-InstalledApp {
+            if (-not (Test-Path -LiteralPath $exe)) { throw "not installed: $exe" }
+            $product = (Get-Item -LiteralPath $exe).VersionInfo.ProductVersion
+            if ($product -cne $env:VERSION) { throw "ProductVersion is $product, expected $env:VERSION" }
+            $listed = (Get-ItemProperty -LiteralPath $key).DisplayVersion
+            if ($listed -cne $env:VERSION) { throw "DisplayVersion is $listed, expected $env:VERSION" }
+            $app = Start-Process $exe -PassThru
+            $null = $app.Handle
+            try {
+              Start-Sleep 15
+              if ($app.HasExited) { throw "app exited with $($app.ExitCode)" }
+              Write-Host "running: $product (window: '$((Get-Process -Id $app.Id).MainWindowTitle)')"
+            } finally {
+              if (-not $app.HasExited) { $app.Kill($true); $null = $app.WaitForExit(30000) }
+              Stop-InstalledApp
+            }
+          }
+
+          Invoke-Installer $setup '/S'
+          Test-InstalledApp
+
+          # 두 설치 파일의 exe는 같아 버전만으로는 덮어 설치를 알 수 없다. 지우고 다시 생기는지 본다.
+          Stop-InstalledApp
+          Remove-Item -LiteralPath $exe -Force
+          Invoke-Installer $update '/S', '/UPDATE'
+          Test-InstalledApp
+
+          Invoke-Installer $uninstaller '/S'
+          # 제거 프로그램은 임시 복사본을 띄우고 먼저 끝난다.
+          $deadline = (Get-Date).AddSeconds(90)
+          do {
+            $left = @($exe, $uninstaller, $key | Where-Object { Test-Path -LiteralPath $_ })
+            if ($left) { Start-Sleep 2 }
+          } while ($left -and (Get-Date) -lt $deadline)
+          if ($left) { throw "Uninstall left: $($left -join ', ')" }
+
+      - name: Show build log
+        if: failure()
+        shell: pwsh
+        run: |
+          Get-Content release/build.log -Tail 80 -ErrorAction SilentlyContinue
+          Get-Content release/build.json -ErrorAction SilentlyContinue
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tiles-explorer-${{ env.VERSION }}
+          path: |
+            release/tiles-explorer_${{ env.VERSION }}_x64-setup.exe
+            release/tiles-explorer_${{ env.VERSION }}_x64-setup.exe.sha256
+            release/tiles-explorer_${{ env.VERSION }}_x64-update.exe
+            release/tiles-explorer_${{ env.VERSION }}_x64-update.exe.sha256
+          compression-level: 0
+          if-no-files-found: error
+          # 게시 잡이 받아 가면 쓸 일이 없다. 비공개 저장소의 저장 한도를 아낀다.
+          retention-days: 3
+
+  publish:
+    needs: build
+    if: github.repository == 'Itneun-Lab/tiles-explorer' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: tiles-explorer-${{ needs.build.outputs.version }}
+          path: dist
+
+      - name: Create release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $files = foreach ($kind in 'setup', 'update') {
+            $exe = "dist/tiles-explorer_${env:VERSION}_x64-$kind.exe"
+            $expected = ((Get-Content "$exe.sha256" -Raw).Trim() -split '\s+')[0]
+            if ((Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant() -cne $expected) { throw "SHA-256 mismatch: $exe" }
+            $exe
+            "$exe.sha256"
+          }
+          $notes = 'Windows x64용입니다(Windows 11에서 시험했습니다). 새로 설치할 때는 -setup.exe를 받으세요. -update.exe는 앱 안 업데이트가 받는 파일입니다. 코드 서명이 없어 SmartScreen 경고가 뜰 수 있습니다. 함께 올린 .sha256 파일로 내려받은 파일을 확인할 수 있습니다.'
+          gh release create "v$env:VERSION" @files --verify-tag --title "tiles explorer $env:VERSION" --notes $notes
+          if ($LASTEXITCODE) { throw 'gh release create failed' }

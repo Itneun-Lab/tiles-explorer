@@ -1,0 +1,16 @@
+{
+  "name": "shared-ui",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "main": "./WindowTitleBar.tsx",
+  "types": "./WindowTitleBar.tsx",
+  "exports": { ".": "./WindowTitleBar.tsx" },
+  "dependencies": {
+    "@tauri-apps/api": "^2",
+    "react": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.8"
+  }
+}

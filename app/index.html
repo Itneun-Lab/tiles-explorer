@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>tiles-explorer</title>
+    <script>
+      // 저장된 테마에 맞춰 로딩 화면 색을 정한다 — 라이트 계열 사용자가
+      // 매 실행마다 어두운 화면이 번쩍이는 것을 방지. (번들 로드 전에 실행돼야
+      // 하므로 인라인. 값은 inkgreen-theme.css 의 app-bg/panel-3/accent/fg-3.)
+      (function () {
+        var M = {
+          ink:      ["#161618", "#2e2e33", "#6aab83", "#9aa39a"],
+          sumuk:    ["#0a0a0b", "#222226", "#c75b50", "#6c6d74"],
+          graphite: ["#090b0f", "#1f242e", "#5b97c9", "#a5aebd"],
+          ash:      ["#27292c", "#404448", "#8fa3b8", "#83878d"],
+          mocha:    ["#191512", "#342c23", "#d8a05e", "#7f7464"],
+          snow:     ["#ebedef", "#e4e7ea", "#5f6cb3", "#828891"],
+          light:    ["#e7ebe4", "#e0e5d8", "#3f7fb5", "#828c80"],
+          paper:    ["#eae2d2", "#e3d9c5", "#a4623c", "#8b816e"],
+        };
+        var t = null;
+        try { t = localStorage.getItem("tiles-explorer:theme"); } catch (e) {}
+        var c = M[t] || M.ink;
+        var s = document.documentElement.style;
+        s.setProperty("--ld-bg", c[0]);
+        s.setProperty("--ld-track", c[1]);
+        s.setProperty("--ld-accent", c[2]);
+        s.setProperty("--ld-txt", c[3]);
+      })();
+    </script>
+    <style>
+      /* 실행 직후 ~ React 마운트 전까지 보이는 로딩 화면.
+         번들/CSS 로드 전에도 표시되도록 인라인으로 둔다.
+         main.tsx 가 앱 첫 페인트 후 #app-loading 을 제거한다. */
+      html, body { margin: 0; height: 100%; background: var(--ld-bg, #161618); }
+      #app-loading {
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        background: var(--ld-bg, #161618);
+        cursor: progress; /* 작업중(로딩) 마우스 커서 */
+        font-family: ui-sans-serif, system-ui, "Segoe UI", "Malgun Gothic", sans-serif;
+      }
+      #app-loading .ldr {
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        border: 3px solid var(--ld-track, #2e2e33);
+        border-top-color: var(--ld-accent, #6aab83);
+        animation: ldr-spin 0.8s linear infinite;
+      }
+      #app-loading .ldr-txt {
+        color: var(--ld-txt, #9aa39a);
+        font-size: 12px;
+        letter-spacing: 0.3px;
+      }
+      @keyframes ldr-spin { to { transform: rotate(360deg); } }
+    </style>
+  </head>
+  <body>
+    <div id="app-loading">
+      <div class="ldr"></div>
+      <div class="ldr-txt">tiles-explorer 로딩 중…</div>
+    </div>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

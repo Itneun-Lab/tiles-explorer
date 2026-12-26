@@ -1,0 +1,127 @@
+@import "../../document-view/toolbar.css";
+@import "./inkgreen-theme.css";
+/* DOCX viewer — docx-preview renders the document into the host element
+   with its own inline styles. Our chrome is just the outer frame + the page
+   list scroll container; we leave the rendered .docx-wrapper alone. */
+
+.dx-root {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: var(--w-content);
+  color: var(--w-text1);
+  font-family: var(--w-font);
+  font-size: 13px;
+  overflow: hidden;
+}
+
+.dx-titlebar {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  font-size: 12px;
+  background: var(--w-bg);
+  border-bottom: 1px solid var(--w-border);
+  flex-shrink: 0;
+}
+
+.dx-body {
+  flex: 1;
+  overflow: auto;
+  padding: 16px;
+  background: var(--w-titlebar);
+  display: flex;
+  flex-direction: column;
+  /* A page wider than the pane starts at the left edge so all of it can be scrolled to. */
+  align-items: safe center;
+}
+
+.dx-loading,
+.dx-error {
+  padding: 16px;
+  color: var(--w-text2);
+  text-align: center;
+}
+.dx-error { color: var(--w-danger, #dc2626); }
+
+/* docx-preview's wrapper — give pages a card look. The library injects
+   per-page section elements; we only style the wrapper + page shadow. */
+.dx-host .docx-wrapper {
+  background: transparent;
+  padding: 0;
+}
+.dx-host .docx-wrapper > section.docx {
+  background: #ffffff;
+  color: #000000;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  margin-bottom: 16px;
+}
+
+/* Word's line height comes from the document, never from the app around it (see layout.ts). */
+.dx-host .docx-wrapper { line-height: normal; }
+/* Fonts by script (layout.ts fontSlots): East Asian characters from the East Asian font, the rest from the
+   Latin font. The slots are inherited custom properties, so a style that names only one of the fonts
+   keeps the other from the style it is based on. "dx-none" is no font: an empty slot is skipped. */
+/* Text without a size of its own is 10pt in Word. */
+.dx-host .docx-wrapper { --dx-ea: "dx-none"; --dx-ascii: "dx-none"; --dx-eaplain: "dx-none"; --dx-w: 1; font-size: 10pt; }
+.dx-host .docx span { font-family: var(--dx-ea), var(--dx-ascii), var(--dx-eaplain), "Malgun Gothic", sans-serif; }
+.dx-host .docx p::before { font-family: var(--dx-ea), var(--dx-ascii), var(--dx-eaplain), var(--dx-p-font, "Malgun Gothic"); }
+/* Words are hyphenated only when the document asks for it (the library always turns it on). */
+.dx-host .docx-wrapper .docx { hyphens: manual; }
+.dx-host .dx-hyphenate .docx-wrapper .docx { hyphens: auto; }
+/* Word option "no space between paragraphs of the same style" (list items, titles). */
+.dx-host p.dx-tight-below { margin-bottom: 0 !important; }
+.dx-host p.dx-tight-above { margin-top: 0 !important; }
+/* A paragraph divided over two pages: the second half is not a new paragraph. */
+.dx-host p.dx-continued { text-indent: 0 !important; margin-top: 0 !important; }
+/* A tab is drawn as a no-break space stretched to the tab stop. Some fonts (HY신명조, HY중고딕) have no
+   glyph for it and showed an empty box. */
+.dx-host .docx .docx-tab-stop { font-family: Arial, sans-serif !important; }
+/* Entries of a table of contents are links, but Word shows them as plain text of the contents style. */
+.dx-host .docx p.dx-toc a span { color: inherit !important; }
+.dx-host .docx p.dx-toc a span:not(.docx-tab-stop) { text-decoration: none !important; }
+/* Paragraph numbers are counted by numbering.ts and shown from the attribute, not from CSS counters. */
+.dx-host .docx p[data-dx-num]::before { content: attr(data-dx-num) !important; white-space: pre; }
+.dx-host .docx p.dx-continued::before, .dx-host .docx p.dx-continued[data-dx-num]::before { content: none !important; }
+.dx-host p.dx-continues { margin-bottom: 0 !important; }
+
+.dx-viewer-mode .dx-titlebar { display: none; }
+
+/* 페이지 이동/맞춤 툴바 (hwp-toolbar 와 동일한 결) */
+.dx-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  background: var(--w-toolbar);
+  border-bottom: 1px solid var(--w-border);
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--w-text2);
+}
+.dx-toolbar button {
+  background: var(--w-toolbar);
+  color: var(--w-text1);
+  border: 1px solid var(--w-border);
+  border-radius: 3px;
+  padding: 3px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.dx-toolbar button:hover:not(:disabled) { background: var(--w-border); }
+.dx-toolbar button:disabled { opacity: 0.4; cursor: not-allowed; }
+.dx-toolbar button.dx-active {
+  background: var(--w-sel-bg);
+  border-color: var(--w-accent);
+  color: var(--w-accent);
+}
+.dx-page-info { min-width: 52px; text-align: center; }
+.dx-zoom-label { min-width: 40px; text-align: center; }
+.dx-sep { width: 1px; height: 16px; background: var(--w-border); margin: 0 2px; }
+
+/* Keep explicit page alignment authoritative during zoom/layout changes. */
+.dx-body { overflow-anchor: none; scroll-behavior: auto; }
+
+.dx-toolbar.dv-toolbar { padding: 5px 8px; gap: 6px; min-height: 44px; height: auto; flex-wrap: wrap; font-size: 13px; }

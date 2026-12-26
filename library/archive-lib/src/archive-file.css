@@ -1,0 +1,160 @@
+@import "./inkgreen-theme.css";
+/* ArchiveFileViewer — list .zip/.7z/.rar/.tar/... contents inline. */
+
+.af-root {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: var(--w-content);
+  color: var(--w-text1);
+  font-family: var(--w-font);
+  font-size: 12.5px;
+  overflow: hidden;
+}
+
+.af-titlebar {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  font-size: 12px;
+  background: var(--w-bg);
+  border-bottom: 1px solid var(--w-border);
+  flex-shrink: 0;
+}
+
+.af-summary {
+  padding: 6px 12px;
+  background: var(--w-bg);
+  border-bottom: 1px solid var(--w-border);
+  color: var(--w-text2);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.af-search {
+  padding: 6px 8px;
+  background: var(--w-bg);
+  border-bottom: 1px solid var(--w-border);
+  flex-shrink: 0;
+}
+.af-search input {
+  width: 100%;
+  background: var(--w-toolbar);
+  color: var(--w-text1);
+  border: 1px solid var(--w-border);
+  border-radius: 3px;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-family: inherit;
+  outline: none;
+}
+
+.af-list {
+  flex: 1;
+  overflow: auto;
+  padding: 4px 0;
+  /* Custom scrollbar — matches the host's tab-strip convention (#3a3a40
+     thumb on transparent track) so the pane reads as part of the same UI. */
+  scrollbar-width: thin;
+  scrollbar-color: var(--w-border-strong) transparent;
+}
+.af-list::-webkit-scrollbar { width: 10px; height: 10px; }
+.af-list::-webkit-scrollbar-track { background: transparent; }
+.af-list::-webkit-scrollbar-thumb {
+  background: var(--w-border-strong);
+  border-radius: 5px;
+  border: 2px solid var(--w-titlebar);
+}
+.af-list::-webkit-scrollbar-thumb:hover { background: var(--w-border-strong); }
+.af-list::-webkit-scrollbar-corner { background: transparent; }
+
+.af-row {
+  display: grid;
+  grid-template-columns: 1fr 90px 150px;
+  gap: 8px;
+  padding: 3px 12px;
+  align-items: center;
+  font-family: var(--w-mono);
+  /* Border lives in a pseudo-element so hover backgrounds don't compete
+     with it. Drawing inline `border-bottom` on every row would either
+     vanish on hover (same color as hover bg) or stay visible above the
+     hover band (breaking the look). */
+  position: relative;
+}
+.af-row::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 0;
+  height: 1px;
+  background: var(--w-border);
+  pointer-events: none;
+}
+.af-row.af-head {
+  font-weight: 600;
+  color: var(--w-text2);
+  background: var(--w-bg);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  font-family: inherit;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+.af-row.af-head::after { background: var(--w-border-strong); }
+.af-row:hover:not(.af-head) { background: var(--w-border); }
+
+.af-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--w-text1);
+  min-width: 0;
+}
+.af-name.af-dir { color: var(--w-accent); }
+.af-icon {
+  flex-shrink: 0;
+  width: 16px;
+  text-align: center;
+  font-size: 13px;
+}
+.af-size, .af-date { color: var(--w-text2); text-align: right; }
+
+.af-loading, .af-error, .af-empty {
+  padding: 16px;
+  color: var(--w-text2);
+  text-align: center;
+  font-size: 12px;
+}
+.af-error { color: var(--w-danger, #dc2626); }
+.af-error-actions { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.af-error-actions button {
+  font: inherit;
+  font-size: 12px;
+  padding: 6px 14px;
+  border: 1px solid var(--w-border-strong, var(--w-border));
+  border-radius: 4px;
+  background: var(--w-border);
+  color: var(--w-text1);
+  cursor: pointer;
+}
+.af-error-actions button:hover { background: var(--w-border-strong, var(--w-border)); }
+.af-error-actions button:focus-visible { outline: 2px solid var(--w-accent); outline-offset: 1px; }
+
+.af-viewer-mode .af-titlebar { display: none; }
+
+/* 수동 윈도잉(가상 스크롤)용 고정 행높이 — 행 높이가 가변이면 스페이서
+   계산이 실제와 어긋나 스크롤이 밀린다. 셀은 한 줄로 말줄임. */
+.af-list .af-row { height: 26px; align-items: center; }
+.af-list .af-row > div {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}

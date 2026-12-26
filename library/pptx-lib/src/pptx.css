@@ -1,0 +1,101 @@
+@import "../../document-view/toolbar.css";
+@import "./inkgreen-theme.css";
+/* PPTX viewer — @aiden0z/pptx-renderer mounts slide nodes into our host
+   div with inline styles, so we only style the outer frame + the page list
+   scroll container. */
+
+.px-root {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: var(--w-content);
+  color: var(--w-text1);
+  font-family: var(--w-font);
+  font-size: 13px;
+  overflow: hidden;
+}
+
+.px-titlebar {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  font-size: 12px;
+  background: var(--w-bg);
+  border-bottom: 1px solid var(--w-border);
+  flex-shrink: 0;
+}
+
+.px-toolbar {
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  background: var(--w-bg);
+  border-bottom: 1px solid var(--w-border);
+  flex-shrink: 0;
+  font-size: 12px;
+}
+.px-toolbar button {
+  background: var(--w-toolbar);
+  color: var(--w-text1);
+  border: 1px solid var(--w-border);
+  border-radius: 3px;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+}
+.px-toolbar button:hover:not(:disabled) { background: var(--w-border); }
+.px-toolbar button:disabled { opacity: 0.4; cursor: not-allowed; }
+.px-toolbar input[type="number"] {
+  width: 56px;
+  background: var(--w-toolbar);
+  color: var(--w-text1);
+  border: 1px solid var(--w-border);
+  border-radius: 3px;
+  padding: 3px 6px;
+  font-size: 12px;
+  font-family: inherit;
+  text-align: right;
+}
+.px-toolbar .px-sep { width: 1px; height: 16px; background: var(--w-border); margin: 0 4px; }
+.px-toolbar .px-page-info { color: var(--w-text2); }
+.px-toolbar .px-zoom-label { min-width: 38px; text-align: center; color: var(--w-text2); }
+
+.px-body {
+  flex: 1;
+  overflow: auto;
+  padding: 16px;
+  background: var(--w-titlebar);
+}
+
+.px-host {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.px-loading,
+.px-error,
+.px-empty {
+  padding: 16px;
+  color: var(--w-text2);
+  text-align: center;
+}
+.px-error { color: var(--w-danger, #dc2626); }
+
+.px-viewer-mode .px-titlebar { display: none; }
+
+.px-toolbar button.px-active {
+  background: var(--w-sel-bg);
+  border-color: var(--w-accent);
+  color: var(--w-accent);
+}
+
+/* Keep explicit page alignment authoritative during zoom/layout changes. */
+.px-body { overflow-anchor: none; scroll-behavior: auto; }
+
+.px-toolbar.dv-toolbar { padding: 5px 8px; gap: 6px; min-height: 44px; height: auto; flex-wrap: wrap; font-size: 13px; }

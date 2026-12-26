@@ -1,0 +1,57 @@
+/* Shared viewer chrome; renderer geometry and document navigation stay local. */
+.dv-toolbar {
+  container: viewer-toolbar / inline-size;
+  display: flex; align-items: center; flex-wrap: wrap;
+  gap: 6px; column-gap: clamp(4px, calc(2% - 6px), 8px);
+  padding: 5px 8px; min-height: 44px; box-sizing: border-box;
+  flex-shrink: 0; background: var(--w-toolbar); color: var(--w-text1);
+  border-bottom: 1px solid var(--w-border); font: 13px var(--w-font);
+}
+.dv-group { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+.dv-toolbar .dv-button, .dv-toolbar .dv-fit-select {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  height: 32px; min-width: 32px; padding: 0 8px; margin: 0;
+  border: 1px solid transparent; border-radius: 6px;
+  background: transparent; color: var(--w-text2); font: inherit;
+  white-space: nowrap; cursor: pointer; box-sizing: border-box;
+}
+.dv-toolbar .dv-icon { width: 32px; padding: 0; }
+.dv-toolbar .dv-button svg { width: 16px; height: 16px; pointer-events: none; flex-shrink: 0; }
+.dv-toolbar .dv-button:hover:not(:disabled) { background: var(--w-hover); color: var(--w-text1); }
+.dv-toolbar .dv-button[aria-pressed="true"] { background: var(--w-sel-bg); color: var(--w-accent); border-color: transparent; }
+.dv-toolbar .dv-button:disabled, .dv-toolbar input:disabled, .dv-toolbar select:disabled { opacity: .4; cursor: default; }
+.dv-toolbar .dv-page-input {
+  width: 46px; height: 32px; margin: 0; padding: 0 4px; box-sizing: border-box;
+  border: 1px solid var(--w-border); border-radius: 6px; background: var(--w-field);
+  color: var(--w-text1); font: inherit; text-align: center;
+}
+.dv-page-total, .dv-zoom-value { font-size: 12px; color: var(--w-text2); white-space: nowrap; padding: 0 4px; font-variant-numeric: tabular-nums; }
+.dv-zoom-value { min-width: 44px; text-align: center; }
+.dv-fit-wide { border: 1px solid var(--w-border); border-radius: 7px; padding: 1px; }
+.dv-toolbar .dv-fit-select { display: none; border-color: var(--w-border); background: var(--w-field); width: 96px; }
+.dv-toolbar :is(button,input,select,summary):focus-visible { outline: 2px solid var(--w-accent); outline-offset: -2px; }
+@container viewer-toolbar (max-width: 460px) {
+  .dv-fit-wide { display: none; }
+  .dv-toolbar .dv-fit-select { display: inline-flex; }
+  .dv-toolbar .dv-button, .dv-toolbar .dv-icon { min-width: 28px; }
+  .dv-toolbar .dv-icon { width: 28px; }
+  .dv-toolbar .dv-page-input { width: 42px; }
+}
+.viewer-popover[popover] {
+  position: fixed; inset: auto; margin: 0; box-sizing: border-box;
+  border: 1px solid var(--w-border-strong); border-radius: 7px;
+  background: var(--w-content); color: var(--w-text1); font: 13px var(--w-font);
+  box-shadow: 0 8px 24px #0004; padding: 8px; overflow: auto;
+  scrollbar-width: thin; scrollbar-color: var(--w-border-strong) transparent;
+}
+.viewer-popover[popover]:not(:popover-open) { display: none; }
+
+/* Asks before a very large document is drawn (largeDocument.ts). */
+.dv-gate { max-width: 440px; margin: 48px auto; padding: 16px 18px; border: 1px solid var(--w-border); border-radius: 8px; background: var(--w-content); color: var(--w-text1); font: 13px var(--w-font); line-height: 1.5; }
+.dv-gate p { margin: 0 0 8px; color: var(--w-text2); }
+.dv-gate .dv-gate-title { color: var(--w-text1); font-weight: 600; }
+.dv-gate-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.dv-gate-actions button { font: inherit; min-height: 30px; padding: 4px 12px; border: 1px solid var(--w-border); border-radius: 4px; background: var(--w-content); color: var(--w-text1); cursor: pointer; }
+.dv-gate-actions button:hover { background: var(--w-hover); }
+.dv-gate-actions button:focus-visible { outline: 2px solid var(--w-accent); outline-offset: 1px; }
+.dv-gate .dv-gate-error { margin: 10px 0 0; color: var(--w-danger, #dc2626); }

@@ -1,0 +1,351 @@
+@import "./inkgreen-theme.css";
+/* SQLite viewer — database grid browser.
+   Left sidebar (table list) + right grid area + optional toolbar.
+   Visual language mirrors xlsx-lib: same cell heights, borders, monospace font. */
+
+.sq-root {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: var(--w-content);
+  color: var(--w-text1);
+  font-family: var(--w-mono);
+  font-size: 12px;
+  overflow: hidden;
+}
+
+/* ---- Title bar ---- */
+.sq-titlebar {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  gap: 8px;
+  font-size: 12px;
+  background: var(--w-bg);
+  border-bottom: 1px solid var(--w-border);
+  flex-shrink: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.sq-titlebar-name {
+  color: var(--w-text2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sq-titlebar-sep {
+  color: var(--w-text3);
+}
+
+/* ---- Toolbar (table selector + row count + refresh) ---- */
+.sq-toolbar {
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  background: var(--w-toolbar);
+  border-bottom: 1px solid var(--w-border);
+  flex-shrink: 0;
+  overflow: hidden;
+}
+.sq-toolbar-label {
+  color: var(--w-text3);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.sq-table-select {
+  background: var(--w-field);
+  color: var(--w-text1);
+  border: 1px solid var(--w-border);
+  border-radius: var(--w-radius, 4px);
+  padding: 2px 6px;
+  font-size: 11px;
+  font-family: inherit;
+  cursor: pointer;
+  max-width: 220px;
+}
+.sq-table-select:focus {
+  outline: none;
+  border-color: var(--w-accent);
+}
+.sq-rowcount {
+  color: var(--w-text3);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.sq-spacer {
+  flex: 1;
+}
+.sq-refresh-btn {
+  background: transparent;
+  color: var(--w-text2);
+  border: 1px solid var(--w-border);
+  border-radius: var(--w-radius, 4px);
+  padding: 2px 8px;
+  font-size: 11px;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.sq-refresh-btn:hover {
+  background: var(--w-hover);
+  color: var(--w-text1);
+}
+
+/* ---- Body (sidebar + grid) ---- */
+.sq-body {
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  min-height: 0;
+}
+
+/* ---- Table sidebar ---- */
+.sq-sidebar {
+  width: 180px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--w-sidebar);
+  border-right: 1px solid var(--w-border);
+  overflow: hidden;
+}
+.sq-sidebar-head {
+  height: 26px;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  font-size: 11px;
+  color: var(--w-text3);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  border-bottom: 1px solid var(--w-border);
+  flex-shrink: 0;
+}
+.sq-table-list {
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--w-border-strong) transparent;
+}
+.sq-table-list::-webkit-scrollbar { width: 6px; }
+.sq-table-list::-webkit-scrollbar-track { background: transparent; }
+.sq-table-list::-webkit-scrollbar-thumb { background: var(--w-border-strong); border-radius: 3px; }
+.sq-table-list::-webkit-scrollbar-thumb:hover { background: var(--w-text3); }
+
+.sq-table-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 10px;
+  cursor: pointer;
+  gap: 6px;
+  border-bottom: 1px solid transparent;
+}
+.sq-table-item:hover {
+  background: var(--w-hover);
+}
+.sq-table-item.sq-active {
+  background: var(--w-sel-bg, rgba(106,171,131,.18));
+  color: var(--w-accent);
+}
+.sq-table-item-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  flex: 1;
+}
+.sq-table-item-type {
+  font-size: 10px;
+  color: var(--w-text3);
+  flex-shrink: 0;
+}
+.sq-table-item-count {
+  font-size: 10px;
+  color: var(--w-text3);
+  flex-shrink: 0;
+}
+
+/* ---- Grid area ---- */
+.sq-grid-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* ---- SQL query box ---- */
+.sq-query-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  background: var(--w-toolbar);
+  border-bottom: 1px solid var(--w-border);
+  flex-shrink: 0;
+}
+.sq-query-input {
+  flex: 1;
+  background: var(--w-field);
+  color: var(--w-text1);
+  border: 1px solid var(--w-border);
+  border-radius: var(--w-radius, 4px);
+  padding: 3px 7px;
+  font-size: 11px;
+  font-family: inherit;
+  min-width: 0;
+}
+.sq-query-input:focus {
+  outline: none;
+  border-color: var(--w-accent);
+}
+.sq-query-run-btn {
+  background: var(--w-accent);
+  color: var(--w-accent-text);
+  border: none;
+  border-radius: var(--w-radius, 4px);
+  padding: 3px 10px;
+  font-size: 11px;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.sq-query-run-btn:hover {
+  opacity: 0.85;
+}
+.sq-query-error {
+  padding: 4px 10px;
+  font-size: 11px;
+  color: var(--w-danger, #dc2626);
+  background: var(--w-toolbar);
+  border-bottom: 1px solid var(--w-border);
+  flex-shrink: 0;
+}
+
+/* ---- Grid scroll container ---- */
+.sq-grid-scroll {
+  flex: 1;
+  overflow: auto;
+  background: var(--w-titlebar);
+  position: relative;
+  scrollbar-width: thin;
+  scrollbar-color: var(--w-border-strong) transparent;
+}
+.sq-grid-scroll::-webkit-scrollbar { width: 10px; height: 10px; }
+.sq-grid-scroll::-webkit-scrollbar-track { background: transparent; }
+.sq-grid-scroll::-webkit-scrollbar-thumb {
+  background: var(--w-border-strong);
+  border-radius: 5px;
+  border: 2px solid var(--w-titlebar);
+}
+.sq-grid-scroll::-webkit-scrollbar-thumb:hover { background: var(--w-text3); }
+.sq-grid-scroll::-webkit-scrollbar-corner { background: transparent; }
+
+/* ---- Header row ---- */
+.sq-header-row {
+  position: sticky;
+  top: 0;
+  background: var(--w-toolbar);
+  border-bottom: 1px solid var(--w-border-strong);
+  z-index: 2;
+  font-weight: 500;
+}
+.sq-corner {
+  flex-shrink: 0;
+  position: sticky;
+  left: 0;
+  background: var(--w-toolbar);
+  border-right: 1px solid var(--w-border-strong);
+  z-index: 3;
+}
+.sq-col-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 0 6px;
+  color: var(--w-text1);
+  border-right: 1px solid var(--w-border);
+  font-size: 11px;
+  user-select: none;
+  overflow: hidden;
+}
+.sq-col-head-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  width: 100%;
+}
+.sq-col-head-type {
+  font-size: 10px;
+  color: var(--w-text3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  width: 100%;
+}
+
+/* ---- Row area ---- */
+.sq-rows {
+  /* Total area set inline by virtualizer */
+}
+.sq-row {
+  position: relative;
+}
+.sq-row:hover .sq-row-head {
+  background: var(--w-field);
+}
+.sq-row-head {
+  flex-shrink: 0;
+  position: sticky;
+  left: 0;
+  background: var(--w-toolbar);
+  border-right: 1px solid var(--w-border);
+  border-bottom: 1px solid var(--w-border);
+  color: var(--w-text3);
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  z-index: 1;
+}
+.sq-cell {
+  padding: 0 6px;
+  display: flex;
+  align-items: center;
+  border-right: 1px solid var(--w-border);
+  border-bottom: 1px solid var(--w-border);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--w-text2);
+}
+.sq-cell:hover {
+  background: var(--w-hover);
+}
+.sq-cell-null {
+  color: var(--w-text3);
+  font-style: italic;
+}
+
+/* ---- State messages ---- */
+.sq-loading,
+.sq-error,
+.sq-empty {
+  padding: 24px 16px;
+  color: var(--w-text2);
+  text-align: center;
+  font-family: inherit;
+  font-size: 13px;
+}
+.sq-error { color: var(--w-danger, #dc2626); }
+.sq-empty { color: var(--w-text3); }
+
+/* ---- viewer-mode: hide title bar ---- */
+.sq-viewer-mode .sq-titlebar { display: none; }

@@ -1,0 +1,1936 @@
+@import "./inkgreen-theme.css";
+/* ============================================================
+   File Explorer — theming via CSS custom properties
+   Default theme: dark. Apply data-theme="light" on .fe-root for light.
+   ============================================================ */
+
+:root, [data-theme] {
+  /* Windows 탐색기처럼 탐색기 전체를 '한 톤'으로. 타이틀바·주소줄·트리·목록·
+     툴바·상태줄이 모두 뷰어 패널과 동일한 --w-titlebar 톤을 쓰고, 영역 구분은
+     1px --fe-border 선/스플리터로만 한다(라이트에서 띠처럼 보이던 문제 해소). */
+  --fe-base: var(--w-titlebar);
+  --fe-bg: var(--fe-base);
+  --fe-surface: var(--fe-base);
+  --fe-surface-hover: var(--w-hover);
+  --fe-selected: var(--w-accent);
+  --fe-selected-soft: var(--w-sel-bg);
+  --fe-on-path: var(--w-sel-bg);
+  --fe-border: var(--w-border);
+  --fe-text: var(--w-text1);
+  --fe-text-dim: var(--w-text2);
+  --fe-header-bg: var(--fe-base);
+  --fe-address-bg: var(--fe-base);
+  /* 입력류(주소 편집·필터·이름변경·자격증명)는 순수 --w-field 대신 베이스와
+     섞은 톤. 라이트에서 순백 입력칸이 한 톤 크롬 위에 혼자 떠 보이던 문제 해소 —
+     라이트는 은은하게 밝고, 다크는 살짝 가라앉아 양쪽 모두 자연스럽다. */
+  --fe-input-bg: color-mix(in srgb, var(--w-field) 45%, var(--fe-base));
+  /* 떠 있는 메뉴/속성 팝오버만 한 단계 밝게 + 강한 보더/그림자로 분리 */
+  --fe-menu-bg: var(--w-content);
+  --fe-menu-border: var(--w-border-strong);
+  --fe-splitter: var(--w-border);
+  --fe-splitter-hover: var(--w-accent);
+  --fe-status-bg: var(--fe-base);
+  --fe-titlebar-bg: var(--fe-base);
+  --fe-scrollbar: var(--w-border-strong);
+  --fe-scrollbar-hover: var(--w-text3);
+  --fe-font: var(--w-font);
+  --fe-row-height: 28px;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* Root layout — flex:1 fills remaining space in a flex parent (multi-panel / app shell),
+   min-height:0 allows shrinking below content size, height:100% is a fallback for
+   non-flex contexts (standalone use). */
+.fe-root {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  flex: 1;
+  min-height: 0;
+  background: var(--fe-bg);
+  color: var(--fe-text);
+  font-family: var(--fe-font);
+  font-size: 13px;
+  overflow: hidden;
+  user-select: none;
+}
+
+/* ---- Title bar ---- */
+.fe-titlebar {
+  height: 32px;
+  background: var(--fe-titlebar-bg);
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  user-select: none;
+  border-bottom: 1px solid var(--fe-border);
+}
+
+.fe-titlebar-drag {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding-left: 12px;
+}
+
+.fe-titlebar-title {
+  font-size: 12px;
+  color: var(--fe-text-dim);
+  pointer-events: none;
+}
+
+.fe-titlebar-controls {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  flex-shrink: 0;
+}
+
+/* Window control buttons */
+.fe-wbtn {
+  width: 46px;
+  height: 32px;
+  background: transparent;
+  border: none;
+  color: var(--fe-text);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: background 0.1s;
+  flex-shrink: 0;
+}
+
+.fe-wbtn:hover {
+  background: rgba(128, 128, 128, 0.15);
+}
+
+.fe-wbtn-close:hover {
+  background: #c42b1c;
+  color: #fff;
+}
+
+/* ---- Address bar ---- */
+.fe-address-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  background: var(--fe-address-bg);
+  border-bottom: 1px solid var(--w-border);
+  flex-shrink: 0;
+}
+
+.fe-nav-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--w-text2);
+  font-size: 16px;
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.fe-nav-btn:hover:not(:disabled) {
+  background: var(--fe-surface-hover);
+  border-color: var(--fe-border);
+}
+
+.fe-nav-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* 쉬고 있는 경로 표시는 크롬과 완전히 같은 톤 — 테두리 1px 로만 영역을 알린다
+   (Windows 탐색기 스타일). 클릭(편집)하면 --fe-input-bg 입력칸으로 바뀐다. */
+.fe-breadcrumb {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  background: transparent;
+  border: 1px solid var(--w-border);
+  border-radius: var(--r-1);
+  padding: 0 6px;
+  height: 26px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  cursor: text;
+  min-width: 0;
+}
+
+.fe-breadcrumb:hover {
+  background: var(--w-hover);
+  border-color: var(--w-border-strong);
+}
+.fe-address-display { display: flex; flex: 1; min-width: 0; height: 26px; border: 1px solid var(--w-border); border-radius: var(--r-1); }
+.fe-address-display:hover { border-color: var(--w-border-strong); }
+.fe-address-display .fe-breadcrumb { height: 100%; border: 0; }
+.fe-address-edit-space { flex: 0 0 32px; width: 32px; min-width: 32px; padding: 0; border: 0; border-radius: 0 var(--r-1) var(--r-1) 0; background: transparent; cursor: text; }
+.fe-address-edit-space:hover { background: var(--w-hover); }
+.fe-address-edit-space:focus-visible { outline: 2px solid var(--w-accent); outline-offset: -2px; }
+
+.fe-breadcrumb-btn {
+  background: transparent;
+  border: none;
+  color: var(--w-text2);
+  font-size: 13px;
+  cursor: pointer;
+  padding: 0 6px;
+  height: 24px;
+  line-height: 24px;
+  border-radius: 3px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.fe-breadcrumb-current .fe-breadcrumb-btn {
+  color: var(--w-text1);
+  font-weight: 500;
+}
+
+.fe-breadcrumb-btn:hover {
+  background: var(--fe-surface-hover);
+}
+
+/* Address bar edit mode */
+.fe-address-input-wrap {
+  flex: 1;
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.fe-address-input {
+  flex: 1;
+  height: 28px;
+  background: var(--fe-input-bg);
+  border: 1px solid var(--fe-selected);
+  border-radius: 4px;
+  color: var(--fe-text);
+  font-family: var(--fe-font);
+  font-size: 13px;
+  padding: 0 28px 0 8px;  /* right padding for the chevron */
+  outline: none;
+  min-width: 0;
+  width: 100%;
+}
+/* Chevron button inside the address input — opens the recent-paths popover. */
+.fe-address-chevron {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 20px;
+  height: 20px;
+  border: none;
+  background: transparent;
+  color: var(--fe-text-dim, #9ca3af);
+  cursor: pointer;
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.fe-address-chevron:hover { background: var(--w-hover); color: var(--fe-text); }
+/* Recent-paths popover. Positioned absolutely under the input wrap; z-index
+   high enough to clear list rows and the pane chrome layer. */
+.fe-address-error {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 0;
+  right: 0;
+  padding: 5px 8px;
+  font-size: 12px;
+  color: var(--w-danger, #dc2626);
+  background: var(--fe-menu-bg, #1e1e22);
+  border: 1px solid var(--w-danger, #dc2626);
+  border-radius: 5px;
+  z-index: 101;
+  white-space: normal;
+  word-break: break-all;
+}
+.fe-address-input[aria-invalid='true'] { outline: 1px solid var(--w-danger, #dc2626); }
+.fe-address-recent {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 0;
+  right: 0;
+  max-height: 260px;
+  overflow-y: auto;
+  background: var(--fe-menu-bg, #1e1e22);
+  border: 1px solid var(--fe-menu-border, rgba(255, 255, 255, 0.12));
+  border-radius: 5px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+  z-index: 100;
+  padding: 4px 0;
+}
+.fe-address-recent-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 6px 12px;
+  background: transparent;
+  border: none;
+  color: var(--fe-text);
+  font-size: 12px;
+  font-family: var(--fe-font);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fe-address-recent-item:hover,
+.fe-address-recent-item.fe-recent-active { background: var(--fe-surface-hover); }
+
+/* 브레드크럼 세그먼트 hover 미리보기 — 하위 폴더+파일 목록, 실행/이동/경로복사. */
+.fe-breadcrumb-seg {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.fe-seg-preview {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  min-width: 220px;
+  max-width: 360px;
+  max-height: 320px;
+  overflow-y: auto;
+  background: var(--fe-menu-bg, #1e1e22);
+  border: 1px solid var(--fe-menu-border, rgba(255, 255, 255, 0.12));
+  border-radius: 5px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+  z-index: 100;
+  padding: 4px 0;
+}
+.fe-seg-preview-status {
+  padding: 10px 12px;
+  color: var(--fe-text-dim);
+  font-size: 12px;
+  text-align: center;
+}
+.fe-seg-preview-error { color: var(--w-bad); }
+.fe-seg-preview-row {
+  display: flex;
+  align-items: center;
+}
+.fe-seg-preview-row:hover { background: var(--fe-surface-hover); }
+.fe-seg-preview-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  padding: 5px 8px;
+  background: transparent;
+  border: none;
+  color: var(--fe-text);
+  font-size: 12px;
+  font-family: var(--fe-font);
+  cursor: pointer;
+}
+.fe-seg-preview-icon { display: flex; align-items: center; flex-shrink: 0; }
+.fe-seg-preview-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fe-seg-preview-copy {
+  width: 22px;
+  height: 22px;
+  margin-right: 4px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  border-radius: 3px;
+  color: var(--fe-text-dim);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.1s;
+}
+.fe-seg-preview-row:hover .fe-seg-preview-copy { opacity: 1; }
+.fe-seg-preview-copy:hover { background: var(--w-hover); color: var(--fe-text); }
+
+/* Scrollable popovers and secondary lists use the explorer's theme tokens. */
+:is(.fe-address-recent, .fe-seg-preview, .fe-list-virtual, .fe-list-multi,
+    .fe-tiles-grid, .fe-modal-body, .fe-delete-list)::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+:is(.fe-address-recent, .fe-seg-preview, .fe-list-virtual, .fe-list-multi,
+    .fe-tiles-grid, .fe-modal-body, .fe-delete-list)::-webkit-scrollbar-track {
+  background: transparent;
+}
+:is(.fe-address-recent, .fe-seg-preview, .fe-list-virtual, .fe-list-multi,
+    .fe-tiles-grid, .fe-modal-body, .fe-delete-list)::-webkit-scrollbar-thumb {
+  background: var(--fe-scrollbar);
+  border-radius: 4px;
+}
+:is(.fe-address-recent, .fe-seg-preview, .fe-list-virtual, .fe-list-multi,
+    .fe-tiles-grid, .fe-modal-body, .fe-delete-list)::-webkit-scrollbar-thumb:hover {
+  background: var(--fe-scrollbar-hover);
+}
+
+/* ---- Toolbar ---- */
+.fe-toolbar {
+  height: 36px;
+  background: var(--fe-header-bg);
+  display: flex;
+  align-items: center;
+  padding: 2px 4px;
+  gap: 2px;
+  border-bottom: 1px solid var(--fe-border);
+  flex-shrink: 0;
+}
+
+.fe-tb-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--w-text2);
+  border-radius: 4px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.1s, border-color 0.1s;
+}
+
+.fe-tb-btn:hover:not(:disabled) {
+  background: var(--fe-surface-hover);
+  border-color: var(--fe-border);
+}
+
+.fe-tb-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.fe-tb-spacer {
+  flex: 1;
+}
+
+.fe-tb-sep {
+  width: 1px;
+  height: 20px;
+  background: var(--fe-border);
+  flex-shrink: 0;
+  margin: 0 2px;
+}
+
+/* Active toggle state (e.g. settings button when panel is open) */
+.fe-tb-btn.fe-tb-active {
+  background: var(--fe-selected-soft);
+  border-color: var(--fe-selected);
+  color: var(--fe-selected);
+}
+
+.fe-tb-btn.fe-tb-active:hover {
+  background: var(--w-sel-bg);
+  color: var(--w-text1);
+}
+
+/* ---- Settings panel ---- */
+.fe-settings-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 2px);
+  background: var(--fe-menu-bg);
+  border: 1px solid var(--fe-menu-border);
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  z-index: 9000;
+  min-width: 210px;
+  padding: 6px 0;
+  font-size: 13px;
+  color: var(--fe-text);
+}
+
+.fe-settings-row {
+  display: flex;
+  align-items: center;
+  padding: 5px 12px;
+  gap: 12px;
+}
+
+.fe-settings-label {
+  flex: 1;
+  font-size: 13px;
+  color: var(--fe-text);
+  user-select: none;
+}
+
+.fe-settings-section {
+  padding: 8px 12px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--fe-text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  user-select: none;
+}
+
+.fe-settings-sep {
+  height: 1px;
+  background: var(--fe-border);
+  margin: 4px 0;
+}
+
+/* Toggle switch */
+.fe-toggle {
+  width: 36px;
+  height: 20px;
+  border-radius: 10px;
+  background: var(--fe-border);
+  border: none;
+  cursor: pointer;
+  position: relative;
+  transition: background 0.2s;
+  flex-shrink: 0;
+  padding: 0;
+}
+
+.fe-toggle::after {
+  content: '';
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  top: 3px;
+  left: 3px;
+  transition: left 0.15s;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+.fe-toggle.fe-toggle-on {
+  background: var(--fe-selected);
+}
+
+.fe-toggle.fe-toggle-on::after {
+  left: 19px;
+}
+
+/* Theme selector */
+.fe-settings-theme-row {
+  display: flex;
+  gap: 6px;
+  padding: 4px 12px 8px;
+}
+
+.fe-theme-btn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border: 1px solid var(--fe-border);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--fe-text);
+  cursor: pointer;
+  font-size: 12px;
+  font-family: var(--fe-font);
+  transition: background 0.1s, border-color 0.1s;
+  flex: 1;
+  justify-content: center;
+}
+
+.fe-theme-btn:hover {
+  background: var(--fe-surface-hover);
+}
+
+.fe-theme-btn.fe-theme-active {
+  background: var(--fe-selected-soft);
+  border-color: var(--fe-selected);
+  color: var(--fe-selected);
+}
+
+/* ---- Body (tree + list) ---- */
+.fe-body {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* ---- Tree panel ---- */
+.fe-tree-panel {
+  flex-shrink: 0;
+  max-width: max(120px, calc(100% - 180px));
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: var(--fe-surface);
+  border-right: 1px solid var(--fe-border);
+}
+
+.fe-tree-panel::-webkit-scrollbar { width: 6px; }
+.fe-tree-panel::-webkit-scrollbar-track { background: transparent; }
+.fe-tree-panel::-webkit-scrollbar-thumb { background: var(--fe-scrollbar); border-radius: 3px; }
+
+.fe-tree {
+  padding: 4px 0;
+}
+
+.fe-tree-node-wrap { }
+.fe-tree-section-header { display: flex; align-items: center; gap: 2px; }
+.fe-tree-section-header button { border: 0; background: transparent; color: inherit; cursor: pointer; min-height: 26px; padding: 2px 4px; font: inherit; }
+.fe-tree-section-header button:first-child { flex: 1; text-align: left; }
+.fe-unpin { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 24px; height: 24px; padding: 0; margin-left: auto; border: 0; border-radius: 4px; color: var(--w-text2); background: transparent; cursor: pointer; opacity: 0; }
+.fe-tree-node:hover > .fe-unpin, .fe-tree-node:focus-within > .fe-unpin { opacity: 1; }
+.fe-unpin:hover { background: var(--w-hover); color: var(--w-danger); }
+.fe-tree-section-toggle { display: flex; align-items: center; gap: 8px; width: 100%; border-radius: 4px; }
+.fe-tree-section-toggle:hover { background: var(--w-hover); color: var(--w-text1); }
+.fe-tree-section-chevron { flex-shrink: 0; transition: transform 120ms ease; }
+.fe-tree-section-toggle[aria-expanded="true"] > .fe-tree-section-chevron { transform: rotate(90deg); }
+.fe-tree-manage-hint { font-size: 11px; line-height: 1.5; color: var(--w-text2); }
+.fe-navigation-settings input { accent-color: var(--w-accent); }
+.fe-navigation-settings button, .fe-favorites-actions button { padding: 5px 8px; border: 1px solid var(--w-border); border-radius: 4px; background: var(--w-toolbar); color: var(--w-text1); font: inherit; font-size: 12px; text-align: left; cursor: pointer; min-height: 28px; }
+.fe-navigation-settings button:hover, .fe-favorites-actions button:hover { background: var(--w-hover); }
+.fe-favorites-actions { display: flex; flex-direction: column; gap: 6px; margin: 6px 12px 10px 28px; font-size: 12px; color: var(--w-text2); }
+.fe-favorites-actions button:disabled { opacity: .5; cursor: default; }
+.fe-tree :is(button,summary,input):focus-visible { outline: 2px solid var(--w-accent); outline-offset: -2px; }
+@media (prefers-reduced-motion: reduce) { .fe-tree-section-chevron { transition: none; } }
+.fe-breadcrumb-toggle { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 20px; height: 24px; border: 0; border-radius: 3px; padding: 0; background: transparent; color: var(--w-text3); cursor: pointer; }
+.fe-breadcrumb-toggle:hover, .fe-breadcrumb-toggle[aria-expanded="true"] { background: var(--w-hover); color: var(--w-text1); }
+.fe-breadcrumb-toggle svg { transition: transform 120ms ease; }
+.fe-breadcrumb-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
+.fe-breadcrumb-btn:focus-visible, .fe-breadcrumb-toggle:focus-visible { outline: 2px solid var(--w-accent); outline-offset: -2px; }
+@media (prefers-reduced-motion: reduce) { .fe-breadcrumb-toggle svg { transition: none; } }
+.fe-breadcrumb::-webkit-scrollbar { display:none; }
+/* A long path folds its leading segments into "…" (AddressBar); the current folder alone ends with "…". */
+.fe-breadcrumb-seg[hidden] { display: none; }
+.fe-breadcrumb-current { flex-shrink: 1; min-width: 0; }
+.fe-breadcrumb-current .fe-breadcrumb-btn { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.fe-breadcrumb-more-wrap { display: flex; align-items: center; flex-shrink: 0; }
+.fe-breadcrumb-more { flex: 0 0 20px; width: 20px; height: 24px; border: 0; border-radius: 3px; padding: 0; background: transparent; color: var(--w-text2); font-size: 13px; cursor: pointer; }
+.fe-breadcrumb-more:hover, .fe-breadcrumb-more[aria-expanded="true"] { background: var(--w-hover); color: var(--w-text1); }
+.fe-breadcrumb-more:focus-visible { outline: 2px solid var(--w-accent); outline-offset: -2px; }
+.fe-seg-popup { z-index: 250; }
+.fe-seg-popup .fe-seg-preview { position: static; max-width: none; min-width: 0; max-height: inherit; width: 100%; box-sizing: border-box; }
+.fe-root[data-density="compact"] .fe-tree-node { min-height: 24px; height: 24px; }
+.fe-root[data-density="compact"] .fe-tb-btn { min-height: 26px; height: 26px; }
+.fe-tree-panel:focus-within { box-shadow: inset 0 0 0 2px var(--w-accent, var(--fe-accent)); }
+.fe-file-list:focus-visible { outline: 2px solid var(--w-accent, var(--fe-accent)); outline-offset: -2px; }
+
+.fe-tree-node {
+  display: flex;
+  align-items: center;
+  height: 27px;
+  padding: 0 8px;
+  cursor: pointer;
+  border-radius: var(--r-1);
+  margin: 1px 4px;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--w-text2);
+  position: relative;
+  overflow: hidden;
+}
+
+.fe-tree-node:hover {
+  background: var(--panel-3);
+}
+
+.fe-tree-node:focus-visible {
+  outline: 1px solid var(--w-accent);
+  outline-offset: -1px;
+}
+
+.fe-tree-rename-input {
+  min-width: 0;
+  width: 100%;
+  color: var(--w-text1);
+  background: var(--w-field);
+  border: 1px solid var(--w-accent);
+  border-radius: 3px;
+  font: inherit;
+  padding: 1px 3px;
+  outline: none;
+}
+
+.fe-tree-node.fe-selected {
+  background: var(--w-sel-bg);
+  color: var(--w-sel-text);
+}
+
+.fe-tree-node.fe-selected::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  background: var(--sel-bar);
+  border-radius: 2px;
+}
+
+.fe-tree-node.fe-on-path {
+  background: var(--fe-on-path);
+}
+
+/* Drop-target highlight when a file-row drag hovers this node. Slightly
+   stronger than `fe-on-path` so it stands out during the drag without
+   overpowering the selected state. */
+.fe-tree-node.fe-tree-drop-over {
+  background: rgba(59, 130, 246, 0.22);
+  outline: 1px solid var(--w-accent);
+  outline-offset: -1px;
+}
+
+.fe-tree-toggle {
+  width: 14px;
+  height: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.fe-tree-icon {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.fe-tree-label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+/* ---- Splitter ---- */
+.fe-splitter {
+  width: 4px;
+  flex-shrink: 0;
+  background: var(--fe-splitter);
+  cursor: col-resize;
+  transition: background 0.15s;
+}
+
+.fe-splitter:hover {
+  background: var(--fe-splitter-hover);
+}
+
+/* ---- List panel ---- */
+.fe-list-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.fe-file-list {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  outline: none;
+  position: relative;
+}
+
+/* Drop-receive highlight — engaged while a row drag from another folder pane
+   hovers over this pane. inset shadow draws a 2px blue ring inside the pane
+   without shifting layout. */
+.fe-file-list.fe-drop-over:not(:has(.fe-folder-drop-target))::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 2px var(--w-accent);
+  background: rgba(59, 130, 246, 0.06);
+  z-index: 50;
+}
+
+.fe-file-list.fe-right-drop-over:not(:has(.fe-folder-drop-target))::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 2px var(--w-accent);
+  background: rgba(59, 130, 246, 0.06);
+  z-index: 50;
+}
+
+/* Right-button drag (rightDrag.ts): over a folder that can take the items, and over anything else. */
+/* The classes sit on <body> only while a right-button drag runs; no bare body rule (exported CSS). */
+.fe-right-dragging, .fe-right-dragging * { cursor: copy !important; }
+.fe-right-dragging.fe-right-drag-none, .fe-right-dragging.fe-right-drag-none * { cursor: no-drop !important; }
+
+.fe-folder-drop-target {
+  box-shadow: inset 0 0 0 2px var(--w-accent);
+  background: var(--fe-surface-hover);
+}
+
+/* List header */
+.fe-list-header {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  background: transparent;
+  border-bottom: 1px solid var(--w-border);
+  flex-shrink: 0;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--w-text3);
+  /* Match the data-row box exactly so column headers line up with cells:
+     same container padding + 2px side margin, columns themselves flush. */
+  padding: 0 10px 0 12px;
+  margin: 0 2px;
+  box-sizing: border-box;
+}
+
+.fe-list-header > div {
+  /* Follows the details list's sideways scroll (FileList sets --fe-scroll-x on scroll). */
+  transform: translateX(var(--fe-scroll-x, 0px));
+  cursor: pointer;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.fe-list-header > div:hover {
+  background: var(--fe-surface-hover);
+  color: var(--w-text2);
+}
+
+/* Column widths — driven by CSS custom properties for resizability */
+.fe-col-name  { flex: 1; min-width: 120px; display: flex; align-items: center; overflow: hidden; }
+/* Once a column was sized, 이름 keeps its own width too and the row may outgrow the pane. */
+.fe-cols-sized .fe-list-header .fe-col-name,
+.fe-cols-sized .fe-list-row .fe-col-name { flex: 0 0 var(--col-name-w); }
+.fe-col-size  {
+  width: var(--col-size-w, 90px); flex-shrink: 0; overflow: hidden;
+  text-align: right;          /* 크기: 우측 정렬 */
+  padding: 0 8px;             /* 좌우 여백 */
+  white-space: nowrap; text-overflow: ellipsis;
+  font-family: var(--w-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--w-text2);
+}
+.fe-col-type  {
+  width: var(--col-type-w, 80px); flex-shrink: 0; overflow: hidden;
+  text-align: left;           /* 유형: 좌측 정렬 */
+  padding: 0 8px;
+  white-space: nowrap; text-overflow: ellipsis;
+  color: var(--w-text3);
+}
+.fe-col-date  {
+  width: var(--col-date-w, 172px); flex-shrink: 0; overflow: hidden;
+  padding: 0 8px;
+  white-space: nowrap; text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+  color: var(--w-text3);
+}
+
+.fe-list-header .fe-col-size { display: flex; justify-content: flex-end; }
+/* Reset mono color override in header — header uses its own color from .fe-list-header */
+.fe-list-header .fe-col-size,
+.fe-list-header .fe-col-type,
+.fe-list-header .fe-col-date { color: inherit; font-family: inherit; font-variant-numeric: normal; }
+
+/* Column divider: on the right edge of each column. Drag sizes that column, double-click fits it. */
+.fe-col-resize-handle {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 7px;
+  cursor: col-resize;
+  z-index: 1;
+}
+
+/* A thin line shows where the divider is. */
+.fe-col-resize-handle::before {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 1px;
+  background: var(--w-border);
+}
+
+.fe-col-resize-handle:hover {
+  background: var(--fe-selected);
+  opacity: 0.6;
+}
+
+/* Scrollable list area */
+.fe-list-scroll {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.fe-list-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+.fe-list-scroll::-webkit-scrollbar-corner { background: var(--fe-bg); }
+/* Details: the row may be wider than the pane once columns were sized. */
+.fe-list-scroll.fe-details-scroll { overflow-x: auto; }
+.fe-list-scroll::-webkit-scrollbar-track { background: var(--fe-bg); }
+.fe-list-scroll::-webkit-scrollbar-thumb { background: var(--fe-scrollbar); border-radius: 4px; }
+.fe-list-scroll::-webkit-scrollbar-thumb:hover { background: var(--fe-scrollbar-hover); }
+
+/* Marquee (rubber-band) selection rectangle drawn during click-drag on
+   empty space in the file list. Coords live in scroll-content space so the
+   rect doesn't shift while the user scrolls during the drag. */
+.fe-marquee {
+  border: 1px solid var(--w-accent);
+  background: rgba(59, 130, 246, 0.12);
+  z-index: 1;
+}
+
+/* List rows */
+.fe-list-row {
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px 0 12px;
+  font-size: 13px;
+  color: var(--w-text2);
+  cursor: pointer;
+  border-radius: 3px;
+  margin: 0 2px;
+  box-sizing: border-box;
+  position: relative;
+  overflow: hidden;
+}
+
+.fe-list-row:hover {
+  background: var(--panel-3);
+}
+
+.fe-list-row.fe-selected {
+  background: var(--w-sel-bg);
+  color: var(--w-sel-text);
+}
+
+.fe-list-row.fe-selected::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  background: var(--sel-bar);
+  border-radius: 2px;
+}
+
+/* Cut items appear dimmed */
+.fe-list-row.fe-cut {
+  opacity: 0.45;
+}
+
+/* Hidden files appear semi-transparent */
+.fe-list-row.fe-hidden-item,
+.fe-icon-cell.fe-hidden-item {
+  opacity: 0.5;
+}
+
+/* Cut takes precedence over hidden */
+.fe-list-row.fe-cut.fe-hidden-item,
+.fe-icon-cell.fe-cut.fe-hidden-item {
+  opacity: 0.3;
+}
+
+.fe-file-icon {
+  display: flex;
+  align-items: center;
+  margin-right: 6px;
+  flex-shrink: 0;
+}
+
+.fe-file-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+
+/* Inline rename input */
+.fe-rename-input {
+  flex: 1;
+  min-width: 0;
+  background: var(--fe-input-bg);
+  border: none;
+  border-bottom: 2px solid var(--fe-selected);
+  color: var(--fe-text);
+  outline: none;
+  font-family: var(--fe-font);
+  font-size: 13px;
+  padding: 0 2px;
+  width: 100%;
+}
+
+/* Status messages */
+.fe-status {
+  padding: 16px;
+  color: var(--fe-text-dim);
+  text-align: center;
+  font-size: 13px;
+}
+
+.fe-status.fe-error {
+  color: #f08080;
+}
+
+/* Status bar */
+.fe-status-bar {
+  height: 26px;
+  background: var(--fe-status-bg);
+  border-top: 1px solid var(--w-border);
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  font-size: 12px;
+  color: var(--w-text3);
+  flex-shrink: 0;
+}
+
+/* Sort icons — filled triangles ▲▼ for the active column (matches Windows
+   Explorer); inactive columns carry a near-invisible neutral ⇅ that wakes
+   up on header hover so the sort affordance stays discoverable. */
+.fe-sort-icon {
+  font-size: 10px;
+  margin-left: 2px;
+  display: inline-block;
+  line-height: 1;
+  transition: opacity 0.1s;
+}
+.fe-sort-none {
+  opacity: 0.18;
+  color: var(--fe-text-dim, #9ca3af);
+}
+.fe-list-header > div:hover .fe-sort-none { opacity: 0.55; }
+.fe-sort-active {
+  opacity: 1;
+  color: var(--fe-selected, #60a5fa);
+}
+
+/* ---- Properties panel ---- */
+.fe-props-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.5);
+  z-index: 9998;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fe-props-panel {
+  background: var(--fe-menu-bg);
+  border: 1px solid var(--fe-menu-border);
+  border-radius: 8px;
+  width: 380px;
+  max-width: 90vw;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+  overflow: hidden;
+}
+
+.fe-props-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--fe-border);
+  background: var(--fe-header-bg);
+}
+
+.fe-props-icon-wrap {
+  flex-shrink: 0;
+}
+
+.fe-props-title {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fe-props-close {
+  background: transparent;
+  border: none;
+  color: var(--fe-text-dim);
+  cursor: pointer;
+  font-size: 13px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.fe-props-close:hover {
+  background: #c42b1c;
+  color: #fff;
+}
+
+.fe-props-body {
+  padding: 16px;
+}
+
+.fe-props-loading {
+  padding: 16px;
+  color: var(--fe-text-dim, #9ca3af);
+  font-size: 12px;
+}
+
+/* Drive capacity bar shown in the Properties dialog for drive entries.
+   Mirrors Explorer's blue-fill horizontal bar + "N% 사용" label. */
+.fe-drive-bar-wrap {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.fe-drive-bar {
+  width: 100%;
+  height: 12px;
+  background: var(--w-border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.fe-drive-bar-fill {
+  height: 100%;
+  background: var(--w-accent);
+  transition: width 0.2s ease-out;
+}
+.fe-drive-bar-label {
+  font-size: 11px;
+  color: var(--fe-text-dim, #9ca3af);
+  text-align: right;
+}
+
+.fe-props-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.fe-props-table td {
+  padding: 5px 0;
+  vertical-align: top;
+}
+
+.fe-props-table td:first-child {
+  color: var(--fe-text-dim);
+  width: 100px;
+  padding-right: 12px;
+  white-space: nowrap;
+}
+
+.fe-props-path {
+  word-break: break-all;
+  font-size: 12px;
+  color: var(--fe-text-dim);
+}
+
+/* Folder size while it is being measured (FolderSizeRows): after the size so far, or alone before
+   the first totals arrive. */
+.fe-props-measuring {
+  margin-left: 8px;
+  font-size: 12px;
+  color: var(--fe-text-dim);
+  white-space: nowrap;
+}
+.fe-props-measuring:first-child {
+  margin-left: 0;
+}
+.fe-props-table td.fe-props-note {
+  font-size: 12px;
+  color: var(--fe-text-dim);
+}
+
+.fe-props-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: 10px 16px;
+  border-top: 1px solid var(--fe-border);
+  gap: 8px;
+}
+
+.fe-props-btn {
+  height: 28px;
+  padding: 0 20px;
+  background: var(--fe-selected);
+  border: none;
+  border-radius: 4px;
+  color: var(--w-accent-text);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.fe-props-btn:hover {
+  background: var(--w-field);
+}
+
+/* ---- Tree section headers ---- */
+.fe-tree-section-header {
+  padding: 6px 8px 4px;
+  display: flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--w-text3);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-top: 4px;
+  user-select: none;
+}
+
+/* ---- List mode (virtualized vertical list) ----
+   Single-column virtualizer scroll container. Replaces the CSS-columns
+   layout; items are absolutely positioned by the virtualizer. */
+.fe-list-virtual {
+  padding: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  user-select: none;
+}
+
+/* ---- List mode (multi-column compact) — kept for reference ----
+   Original CSS-columns layout; no longer used by the virtualizer path
+   but kept so hot-reload doesn't break any outstanding class references. */
+.fe-list-multi {
+  column-width: 200px;
+  column-gap: 8px;
+  padding: 8px 10px;
+  overflow-y: auto;
+  user-select: none;
+}
+.fe-list-multi-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  cursor: default;
+  break-inside: avoid;
+  height: 22px;
+  line-height: 22px;
+  color: var(--fe-text);
+}
+.fe-list-multi-row:hover { background: var(--fe-surface-hover); }
+.fe-list-multi-row.fe-row-sel { background: var(--w-sel-bg); color: var(--fe-text); }
+.fe-list-multi-row.fe-row-cut { opacity: 0.55; }
+.fe-list-multi-icon { flex-shrink: 0; display: flex; align-items: center; }
+.fe-list-multi-name {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+}
+
+/* Virtual list rows — absolutely positioned by the listVirtualizer */
+.fe-list-virtual-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  cursor: default;
+  height: 22px;
+  line-height: 22px;
+  color: var(--fe-text);
+  box-sizing: border-box;
+}
+.fe-list-virtual-row:hover { background: var(--fe-surface-hover); }
+.fe-list-virtual-row.fe-row-sel { background: var(--w-sel-bg); color: var(--fe-text); }
+.fe-list-virtual-row.fe-row-cut { opacity: 0.55; }
+
+/* ---- Keyboard focus cursor (Ctrl+Arrow ghost) ----
+   Shown on the item the cursor has moved to without changing selection.
+   Dashed outline keeps it visually distinct from the solid selection
+   background. Works on both full-width list rows and fixed-size grid cards. */
+.fe-cursor {
+  outline: 1px dashed var(--w-accent);
+  outline-offset: -2px;
+}
+
+/* ---- Tiles mode ----
+   Card layout (icon-left, name + type/size on two lines). Mirrors
+   Explorer's "타일" view: more info density than Icons, less width than
+   Details. Cards wrap row-major and the container scrolls vertically. */
+.fe-tiles-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 4px;
+  padding: 8px;
+  overflow-y: auto;
+  align-content: flex-start;
+  user-select: none;
+}
+
+/* Virtualized tiles scroll container — replaces fe-tiles-grid for the
+   virtualizer path. Rows are absolutely positioned inside. */
+.fe-tiles-virtual-scroll {
+  overflow-y: auto;
+  overflow-x: hidden;
+  flex: 1;
+  user-select: none;
+}
+.fe-tiles-virtual-scroll::-webkit-scrollbar { width: 8px; }
+.fe-tiles-virtual-scroll::-webkit-scrollbar-track { background: var(--fe-bg); }
+.fe-tiles-virtual-scroll::-webkit-scrollbar-thumb { background: var(--fe-scrollbar); border-radius: 4px; }
+.fe-tiles-virtual-scroll::-webkit-scrollbar-thumb:hover { background: var(--fe-scrollbar-hover); }
+
+/* TileCard — used inside virtual row flex containers; flex:1 fills equal
+   widths, min-width:0 prevents overflow. */
+.fe-tile-card {
+  flex: 1 1 200px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  height: 52px;
+  border-radius: 4px;
+  cursor: default;
+  background: transparent;
+}
+.fe-tile-card:hover { background: var(--fe-surface-hover); }
+.fe-tile-card.fe-row-sel { background: var(--w-sel-bg); }
+.fe-tile-card.fe-row-cut { opacity: 0.55; }
+.fe-tile-icon { flex-shrink: 0; display: flex; align-items: center; }
+.fe-tile-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.fe-tile-name {
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fe-text);
+}
+.fe-tile-sub {
+  font-size: 10.5px;
+  color: var(--fe-text-dim, #9ca3af);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- Icon grid mode ---- */
+.fe-icon-grid {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 8px;
+  gap: 4px;
+  align-content: flex-start;
+  overflow-y: auto;
+  overflow-x: hidden;
+  flex: 1;
+}
+
+.fe-icon-grid::-webkit-scrollbar { width: 8px; }
+.fe-icon-grid::-webkit-scrollbar-track { background: var(--fe-bg); }
+.fe-icon-grid::-webkit-scrollbar-thumb { background: var(--fe-scrollbar); border-radius: 4px; }
+.fe-icon-grid::-webkit-scrollbar-thumb:hover { background: var(--fe-scrollbar-hover); }
+
+/* Virtualized icons scroll container. */
+.fe-icons-virtual-scroll {
+  overflow-y: auto;
+  overflow-x: hidden;
+  flex: 1;
+  user-select: none;
+}
+.fe-icons-virtual-scroll::-webkit-scrollbar { width: 8px; }
+.fe-icons-virtual-scroll::-webkit-scrollbar-track { background: var(--fe-bg); }
+.fe-icons-virtual-scroll::-webkit-scrollbar-thumb { background: var(--fe-scrollbar); border-radius: 4px; }
+.fe-icons-virtual-scroll::-webkit-scrollbar-thumb:hover { background: var(--fe-scrollbar-hover); }
+
+.fe-icon-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: var(--icon-cell-w, 100px);
+  min-height: 80px;
+  padding: 6px 4px 4px;
+  border-radius: 4px;
+  cursor: pointer;
+  gap: 4px;
+  outline: 1px solid transparent;
+  box-sizing: border-box;
+}
+
+.fe-icon-cell:hover {
+  background: var(--fe-surface-hover);
+}
+
+.fe-icon-cell.fe-selected {
+  background: var(--fe-selected-soft);
+  outline-color: var(--fe-selected);
+}
+
+.fe-icon-cell.fe-cut {
+  opacity: 0.45;
+}
+
+.fe-icon-cell-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.fe-icon-name {
+  font-size: 12px;
+  text-align: center;
+  word-break: break-word;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-height: 1.4;
+  width: 100%;
+  color: var(--fe-text);
+}
+
+.fe-rename-input.fe-icon-rename {
+  width: 100%;
+  text-align: center;
+  font-size: 12px;
+}
+
+/* ---- Light mode tree selection — inherits unified sel-bg/sel-text tokens ---- */
+:is([data-theme="light"], [data-theme="githublight"], [data-theme="classic-light"], [data-theme="vscode-light"]) .fe-tree-node.fe-selected {
+  background: var(--w-sel-bg);
+  color: var(--w-sel-text);
+}
+
+/* ---- Light mode icon color overrides ---- */
+/* Folder: bright amber instead of dark amber-brown */
+:is([data-theme="light"], [data-theme="githublight"], [data-theme="classic-light"], [data-theme="vscode-light"]) .fe-fi-folder-back  { fill: #bf7200; }
+:is([data-theme="light"], [data-theme="githublight"], [data-theme="classic-light"], [data-theme="vscode-light"]) .fe-fi-folder-front { fill: #f0a000; }
+:is([data-theme="light"], [data-theme="githublight"], [data-theme="classic-light"], [data-theme="vscode-light"]) .fe-fi-folder-rim   { fill: #ffbe30; }
+
+/* Drive: brighter blue-gray */
+:is([data-theme="light"], [data-theme="githublight"], [data-theme="classic-light"], [data-theme="vscode-light"]) .fe-fi-drive-chassis { fill: #4a72a0; }
+:is([data-theme="light"], [data-theme="githublight"], [data-theme="classic-light"], [data-theme="vscode-light"]) .fe-fi-drive-port    { fill: #3a5c84; }
+:is([data-theme="light"], [data-theme="githublight"], [data-theme="classic-light"], [data-theme="vscode-light"]) .fe-fi-drive-div     { fill: #5a82b0; }
+
+/* Default file: slightly lighter blue-gray */
+:is([data-theme="light"], [data-theme="githublight"], [data-theme="classic-light"], [data-theme="vscode-light"]) .fe-fi-file-body  { fill: #4a6888; }
+:is([data-theme="light"], [data-theme="githublight"], [data-theme="classic-light"], [data-theme="vscode-light"]) .fe-fi-file-fold  { fill: #6080a8; }
+:is([data-theme="light"], [data-theme="githublight"], [data-theme="classic-light"], [data-theme="vscode-light"]) .fe-fi-file-lines { fill: #7a96be; }
+
+/* ---- Status bar ---- */
+.fe-statusbar {
+  height: 26px;
+  min-height: 26px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  background: var(--fe-status-bg);
+  border-top: 1px solid var(--w-border);
+  color: var(--w-text3);
+  font-size: 12px;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+/* Right-side action slot in the address bar (injected by host app). */
+.fe-address-actions {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  margin-left: 4px;
+  flex-shrink: 0;
+}
+
+/* ============ Modal dialogs (ConfirmDialog, ConflictDialog, etc.) ============
+   Full-window overlay; works in pane-embedded mode (escapes ancestor stacking
+   via position:fixed) and standalone. */
+.fe-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  /* Always render Latin characters with the same UI font, regardless of where
+     the lib is mounted. */
+  font-family: var(--fe-font);
+}
+/* Contained (pane of a host app): covers just this explorer, the rest of the window stays usable. */
+.fe-root:has(> .fe-modal-contained) { position: relative; }
+.fe-modal-backdrop.fe-modal-contained { position: absolute; z-index: 50; padding: 12px; }
+/* The panel takes focus only from a press on it (so the explorer behind can't); it is never a Tab stop. */
+.fe-modal:focus { outline: none; }
+/* A pane of the host can be narrower than the usual window width. */
+.fe-modal-contained .fe-modal { min-width: min(360px, 100%); max-width: min(540px, 100%); }
+.fe-modal {
+  background: var(--fe-surface, #1e1e22);
+  color: var(--fe-text, #e4e4e7);
+  border-radius: 8px;
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.55),
+    inset 0 0 0 1px var(--w-border);
+  min-width: 360px;
+  max-width: 540px;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.fe-modal-title {
+  padding: 16px 20px 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.fe-modal-body {
+  padding: 8px 20px 16px;
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.fe-modal-body code {
+  background: var(--w-field);
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-family: var(--fe-mono, var(--w-mono));
+  font-size: 12px;
+}
+.fe-modal-hint {
+  color: var(--fe-text-dim, #9ca3af);
+  font-size: 12px;
+}
+.fe-modal-actions {
+  padding: 12px 20px 16px;
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  border-top: 1px solid var(--w-border);
+  background: rgba(0, 0, 0, 0.15);
+}
+.fe-modal-actions-stack {
+  flex-direction: column;
+}
+.fe-modal-actions-stack .fe-modal-btn {
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+}
+.fe-modal-btn {
+  background: var(--w-field);
+  color: var(--fe-text, #e4e4e7);
+  border: 1px solid var(--w-border);
+  padding: 6px 14px;
+  border-radius: 5px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.1s;
+}
+.fe-modal-btn:hover { background: var(--w-hover); }
+.fe-modal-btn-primary {
+  background: var(--w-accent);
+  border-color: var(--w-accent);
+  color: var(--w-accent-text);
+}
+.fe-modal-btn-primary:hover { background: var(--w-accent); border-color: var(--w-accent); }
+.fe-modal-btn-danger {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #fff;
+}
+.fe-modal-btn-danger:hover { background: #b91c1c; border-color: #b91c1c; }
+.fe-modal-btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--fe-text-dim, #9ca3af);
+}
+.fe-modal-btn-ghost:hover { background: var(--w-hover); }
+/* The keyboard choice (Tab, ←/→) must show on a filled button too: an inside ring in the accent colour
+   vanishes on the accent 확인 button, so draw it outside. Beats the host's `.app-shell button:focus-visible`. */
+.fe-modal-actions .fe-modal-btn:focus-visible { outline: 2px solid var(--w-accent); outline-offset: 2px; }
+
+/* Progress dialog specifics */
+.fe-progress-bar {
+  width: 100%;
+  height: 8px;
+  background: var(--w-border);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.fe-progress-fill {
+  height: 100%;
+  background: var(--w-accent);
+  transition: width 0.15s ease-out;
+}
+.fe-progress-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--fe-text-dim, #9ca3af);
+}
+.fe-progress-current {
+  font-size: 11px;
+  color: var(--fe-text-dim, #9ca3af);
+  font-family: var(--fe-mono, var(--w-mono));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Delete-confirm summary list (samples up to 6 names; trailing "+N more"). */
+.fe-delete-list {
+  margin: 0;
+  padding-left: 18px;
+  max-height: 180px;
+  overflow-y: auto;
+  font-size: 12px;
+  color: var(--fe-text, #e4e4e7);
+}
+.fe-delete-list li {
+  padding: 1px 0;
+  word-break: break-all;
+}
+.fe-delete-list .fe-delete-more {
+  list-style: none;
+  margin-left: -18px;
+  color: var(--fe-text-dim, #9ca3af);
+  font-style: italic;
+  padding-top: 4px;
+}
+
+/* ---- F1: Quick filter box in the toolbar ---- */
+.fe-filter-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-right: 4px;
+}
+.fe-filter-input {
+  height: 24px;
+  padding: 0 24px 0 8px;
+  border: 1px solid var(--fe-border, var(--w-border));
+  border-radius: 4px;
+  background: var(--fe-input-bg, var(--w-field));
+  color: var(--fe-text, var(--w-text1));
+  font-family: var(--fe-font, var(--w-font));
+  font-size: 12px;
+  width: 140px;
+  outline: none;
+  transition: border-color 0.12s;
+}
+.fe-filter-input:focus {
+  border-color: var(--w-accent);
+}
+.fe-filter-input::placeholder {
+  color: var(--w-text3);
+}
+.fe-filter-clear {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--w-text3);
+  font-size: 11px;
+  cursor: pointer;
+  line-height: 1;
+  border-radius: 3px;
+}
+.fe-filter-clear:hover {
+  background: var(--fe-surface-hover);
+  color: var(--fe-text, var(--w-text1));
+}
+
+/* ---- F2: Image thumbnail in Tiles / Icons mode ---- */
+.fe-thumb-img {
+  object-fit: cover;
+  border-radius: 3px;
+  display: block;
+  flex-shrink: 0;
+}
+
+/* ---- F3: Drive usage bar in 내 PC view ---- */
+.fe-drive-usage {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  min-width: 80px;
+  max-width: 200px;
+}
+.fe-drive-usage-bar {
+  width: 100%;
+  height: 6px;
+  background: var(--w-border);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.fe-drive-usage-fill {
+  height: 100%;
+  background: var(--w-accent);
+  border-radius: 3px;
+  transition: width 0.3s ease-out;
+}
+.fe-drive-usage-fill.fe-drive-usage-critical {
+  background: var(--w-bad, var(--st-bad, #e06a61));
+}
+.fe-drive-usage-text {
+  font-size: 10px;
+  color: var(--w-text3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
+}
+
+/* ---- F5: Credential dialog styles ---- */
+.fe-credential .fe-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.fe-cred-server {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px 8px;
+  background: var(--w-hover);
+  border-radius: 4px;
+  font-size: 12px;
+  overflow: hidden;
+}
+.fe-cred-server-label {
+  color: var(--w-text3);
+  flex-shrink: 0;
+}
+.fe-cred-server-name {
+  color: var(--w-text1);
+  font-family: var(--fe-mono, monospace);
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fe-cred-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.fe-cred-label {
+  font-size: 12px;
+  color: var(--w-text2);
+}
+.fe-cred-input {
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--fe-border, var(--w-border));
+  border-radius: 4px;
+  background: var(--fe-input-bg, var(--w-field));
+  color: var(--fe-text, var(--w-text1));
+  font-family: var(--fe-font, var(--w-font));
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.12s;
+}
+.fe-cred-input:focus {
+  border-color: var(--w-accent);
+}
+.fe-cred-input:disabled {
+  opacity: 0.5;
+}
+.fe-cred-error {
+  font-size: 12px;
+  color: var(--w-bad, #e06a61);
+  padding: 4px 8px;
+  background: color-mix(in srgb, var(--w-bad, #e06a61) 12%, transparent);
+  border-radius: 4px;
+  line-height: 1.4;
+}
+
+.fe-navigation-settings { display: flex; flex-direction: column; gap: 6px; padding: 4px 12px 8px; }
+.fe-navigation-settings label { display: flex; align-items: center; gap: 6px; min-height: 26px; }
+.fe-settings-panel { max-height: min(520px, 70vh); overflow-y: auto; max-width: calc(100vw - 24px); }
+.fe-settings-panel :is(button,input):focus-visible { outline: 2px solid var(--w-accent); outline-offset: 1px; }
+
+.fe-settings-panel[popover] { position: fixed; inset: auto; margin: 0; font-family: var(--fe-font); }
+
+/* Explorer chrome: navigation above, grouped commands below. */
+.fe-toolbar {
+  container-name: explorer-toolbar;
+  container-type: inline-size;
+  height: auto;
+  min-height: 44px;
+  padding: 5px 8px;
+  gap: 8px;
+  column-gap: clamp(4px, calc(2% - 8.4px), 8px);
+  flex-wrap: wrap;
+  box-sizing: border-box;
+}
+.fe-tb-group, .fe-view-switch { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+.fe-tb-group + .fe-tb-group { padding-left: 8px; border-left: 1px solid var(--fe-border); }
+.fe-tb-btn, .fe-nav-btn { width: 32px; height: 32px; border-radius: 6px; }
+.fe-tb-btn { font: inherit; font-size: 13px; }
+.fe-tb-btn > svg, .fe-nav-btn > svg { width: 16px; height: 16px; flex-shrink: 0; }
+.fe-tb-btn.fe-tb-text { width: auto; min-width: 32px; padding: 0 8px; gap: 6px; }
+.fe-tb-btn > .fe-tb-chevron { width: 10px; height: 10px; }
+.fe-tb-btn:focus-visible, .fe-nav-btn:focus-visible, .fe-view-compact:focus-visible {
+  outline: 2px solid var(--w-accent); outline-offset: -2px;
+}
+.fe-nav-btn[aria-pressed="true"] { color: var(--fe-text); background: var(--w-hover); }
+.fe-view-switch { padding: 2px; border: 1px solid var(--fe-border); border-radius: 7px; }
+.fe-view-switch .fe-tb-btn { width: 28px; height: 28px; border-radius: 4px; }
+.fe-view-switch .fe-tb-active { border-color: transparent; background: var(--w-sel-bg); }
+.fe-view-compact { display: none; height: 32px; min-width: 76px; border: 1px solid var(--fe-border); border-radius: 6px; background: var(--fe-input-bg); color: var(--fe-text); font: inherit; font-size: 12px; padding: 0 6px; }
+.fe-filter-wrap { flex: 1 1 120px; min-width: 104px; max-width: 240px; margin: 0 0 0 auto; }
+.fe-filter-input { width: 100%; height: 32px; box-sizing: border-box; font-size: 13px; border-radius: 6px; }
+.fe-filter-clear { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; right: 4px; }
+.fe-toolbar > .fe-tb-spacer { display: none; }
+.fe-tb-host-actions { flex-shrink: 0; }
+.fe-toolbar > div:last-child { flex-shrink: 0; }
+.fe-address-bar { padding: 4px 8px; gap: 2px; }
+/* A very narrow pane cannot hold the navigation buttons, the path and the host's buttons in one line: the path
+   then takes a second line (with the host buttons) instead of pushing them out of the pane. */
+.fe-address-bar { flex-wrap: wrap; row-gap: 2px; }
+.fe-address-bar > .fe-address-display, .fe-address-bar > .fe-address-input-wrap { flex: 1 1 96px; min-width: 96px; }
+.fe-address-actions { margin-left: 2px; gap: 2px; }
+.fe-tree-panel:focus-within { box-shadow: inset 0 0 0 1px var(--w-accent); }
+.fe-file-list:focus-visible { outline-width: 1px; outline-offset: -1px; }
+@container explorer-toolbar (max-width: 760px) {
+  .fe-tb-label { display: none; }
+  .fe-tb-btn.fe-tb-text { width: 32px; padding: 0; }
+  .fe-tb-chevron { display: none; }
+}
+@container explorer-toolbar (max-width: 560px) {
+  .fe-view-expanded { display: none; }
+  .fe-view-compact { display: block; }
+}
+
+@container explorer-toolbar (max-width: 560px) {
+  .fe-tb-group + .fe-tb-group { padding-left: 4px; border-left: 0; }
+  .fe-tb-host-actions .folder-tb-actions { gap: 2px; }
+}
+@container explorer-toolbar (max-width: 420px) {
+  .fe-tb-group { gap: 2px; }
+  .fe-tb-btn, .fe-tb-btn.fe-tb-text { width: 28px; min-width: 28px; }
+  .fe-view-compact { width: 72px; min-width: 72px; }
+  .fe-filter-wrap { flex-basis: 104px; }
+}
+.fe-tree-notice { margin: 4px 8px; padding: 6px 8px; border: 1px solid var(--w-border); border-radius: 4px; background: var(--w-toolbar); color: var(--w-text2); font-size: 12px; line-height: 1.4; cursor: pointer; }
+
+/* ---- Compact navigation: location buttons at the start of the toolbar row, instead of the folder tree ---- */
+.fe-quickbar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  /* Shrinks before the toolbar wraps and takes free space ahead of the filter box, up to the width of its own
+     buttons (QuickLocations sets that max-width). */
+  flex: 100 1 0;
+  min-width: 100px;
+  height: 28px;
+  overflow: hidden;
+}
+/* Compact navigation keeps the whole toolbar row low: 28px controls instead of 32px. */
+.fe-root[data-navigation="compact"] .fe-toolbar { min-height: 38px; padding: 4px 8px; }
+.fe-root[data-navigation="compact"] .fe-toolbar :is(.fe-tb-btn, .fe-view-compact, .fe-filter-input) { height: 28px; }
+.fe-root[data-navigation="compact"] .fe-view-switch .fe-tb-btn { width: 26px; height: 22px; }
+.fe-quickbar + .fe-tb-group { padding-left: 8px; border-left: 1px solid var(--fe-border); }
+.fe-quick-chip, .fe-quick-more, .fe-quick-menu-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--w-text2);
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.fe-quick-chip { flex-shrink: 0; max-width: 168px; height: 24px; padding: 0 6px; gap: 5px; border-radius: 4px; }
+.fe-quick-chip > svg, .fe-quick-menu-item > svg { flex-shrink: 0; }
+.fe-quick-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Buttons that don't fit keep their place (so the measurement stays stable) and are reached through the menu. */
+.fe-quick-chip[data-overflow] { visibility: hidden; pointer-events: none; }
+.fe-quick-more { position: absolute; left: 0; top: 2px; justify-content: center; width: 26px; height: 24px; padding: 0; border-radius: 4px; background: var(--fe-header-bg); }
+:is(.fe-quick-chip, .fe-quick-more, .fe-quick-menu-item):hover { background: var(--w-hover); color: var(--w-text1); }
+:is(.fe-quick-chip, .fe-quick-more, .fe-quick-menu-item).fe-selected { background: var(--w-sel-bg); color: var(--w-sel-text); }
+:is(.fe-quick-chip, .fe-quick-more, .fe-quick-menu-item):focus-visible { outline: 2px solid var(--w-accent); outline-offset: -2px; }
+.fe-quick-chip.fe-quick-drop-over { background: rgba(59, 130, 246, 0.22); outline: 1px solid var(--w-accent); outline-offset: -1px; }
+.fe-quick-menu[popover] {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 4px;
+  min-width: 160px;
+  max-width: min(320px, calc(100vw - 16px));
+  overflow-y: auto;
+  flex-direction: column;
+  gap: 1px;
+  background: var(--fe-menu-bg);
+  border: 1px solid var(--fe-menu-border);
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  color: var(--fe-text);
+  font-family: var(--fe-font);
+}
+.fe-quick-menu[popover]:popover-open { display: flex; }
+.fe-quick-menu-item { width: 100%; min-height: 28px; padding: 0 8px; text-align: left; }
+/* The location buttons need the room more than a four-button view switch or a wide filter box does. */
+@container explorer-toolbar (max-width: 760px) {
+  .fe-root[data-navigation="compact"] .fe-view-expanded { display: none; }
+  .fe-root[data-navigation="compact"] .fe-view-compact { display: block; }
+  .fe-root[data-navigation="compact"] .fe-filter-wrap { flex-basis: 104px; }
+}
+.fe-root[data-density="compact"] .fe-quickbar { height: 26px; }
+.fe-root[data-density="compact"][data-navigation="compact"] .fe-toolbar :is(.fe-tb-btn, .fe-view-compact, .fe-filter-input) { height: 26px; min-height: 26px; }
+.fe-root[data-density="compact"] .fe-quick-chip { height: 22px; }
+.fe-root[data-density="compact"] .fe-quick-more { top: 2px; height: 22px; }
